@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#141618">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="DPB">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<title>Matriz de ruteo DPB</title>
+<meta name="claude:search" content="Prototipo interactivo de un patchbay digital para home studio: columnas de entradas XLR, preamps, ecualizadores, compresores y salidas a la interfaz, con botones de acrílico iluminado. Cada cadena de señal toma un color, los módulos disponibles parpadean y una etapa sin módulo hace bypass. Incluye phantom por entrada, retardo de activación, presets y los comandos que recibiría el hardware.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: técnico y claro, como el panel frontal de un equipo de estudio.
+   IDEA: un rack de serie 500 visto de frente: columnas de módulos con pads de acrílico iluminado.
+   PICTURE: las cinco columnas XLR → PRE → EQ → COMP → Interfaz, con las cadenas encendidas en su color y líneas que las unen.
+   COLOUR and TYPE: aluminio claro / grafito oscuro; cada cadena un tono; rojo para 48 V. IBM Plex Sans.
+   LAYOUT: barra de estado, tablero de columnas con barra de botones maestros, luego cadenas y comandos, al final configuración. */
+:root{color-scheme:light dark;--bg:light-dark(#e6e8e5,#141618);--pan:light-dark(#f6f7f5,#1e2124);--ink:light-dark(#14171a,#e7e9e5);--mut:light-dark(#596061,#9aa19e);--ln:light-dark(#c6cbc6,#33373b);--ph:#e2452f;--ok:#18c27a;--wr:#d99400}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(18px,3vw,36px) max(4vw,14px)}
+h1,h2{line-height:1.1;margin:0;font-weight:600;text-wrap:balance}h1{font-size:clamp(28px,4vw,40px)}h2{font-size:20px;margin-bottom:10px}
+button,select,input{font:inherit;font-size:16px;color:inherit}
+:focus-visible{outline:2px solid var(--ok);outline-offset:2px}
+.btn{min-height:44px;padding:0 16px;border:1px solid var(--ln);background:var(--pan);border-radius:8px;cursor:pointer}
+.card{background:var(--pan);border:1px solid var(--ln);border-radius:12px;padding:14px}
+.scroll{overflow-x:auto}
+body:not(.tech) .techonly{display:none!important}
+@media(min-width:1000px){body:not(.tech) .main{grid-template-columns:minmax(0,1fr)}}
+.top h1{font-size:24px;margin-right:auto}.top .sum{margin-left:0}
+.drawer{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(640px,94vw);max-height:90vh;background:var(--bg);border:1px solid var(--ln);border-radius:16px;box-shadow:0 24px 64px rgba(0,0,0,.5);overflow:auto;padding:0 20px 24px;z-index:20;animation:pop .2s ease-out}
+.drawer.wide{width:min(1260px,96vw)}
+.drawer[hidden],.scrim[hidden]{display:none}
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:19;animation:fade .2s ease-out}
+.cfg .x{flex:none;width:40px;min-height:40px;border:1px solid var(--ln);background:transparent;border-radius:8px;cursor:pointer;color:var(--mut)}.cfg .x:hover{color:var(--ph);border-color:var(--ph)}
+.cfgtop{display:flex;flex-wrap:wrap;gap:8px 48px}
+.drawer .cfg{grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr))}
+@media(min-width:760px){.drawer .cfg>.card:first-child{grid-column:span 2}}
+.drawer .cfg input[type=number]{width:56px}.drawer .cfg .row span{width:16px}
+@keyframes pop{from{opacity:0;transform:translate(-50%,-47%) scale(.96)}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}
+@keyframes fade{from{opacity:0}}
+@media(min-width:1000px){.drawer .mongrid{grid-template-columns:repeat(5,minmax(0,1fr))}}
+.dhead{display:flex;align-items:center;justify-content:space-between;gap:12px;position:sticky;top:0;background:var(--bg);padding:14px 0;z-index:1;border-bottom:1px solid var(--ln);margin-bottom:10px}
+.drawer h3{font-size:16px;margin:18px 0 8px}
+.drawer .tools{margin-top:0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header.band{padding-bottom:0}
+.sub{color:var(--mut);margin:8px 0 0;max-width:72ch}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:16px}
+.tools select,.tools input{min-height:44px;border:1px solid var(--ln);background:var(--pan);border-radius:8px;padding:0 10px}
+.tools input{width:170px}.tools select{max-width:200px}
+.sum{margin-left:auto;color:var(--mut);font-size:15px}.sum b{color:var(--ink)}
+#msg{margin-top:14px;padding:10px 14px;border-radius:8px;border:1px solid var(--ln);background:var(--pan);min-height:46px}
+#msg.warn{border-color:var(--wr)}#msg.block{border-color:var(--ph)}#msg.ok{border-color:var(--ok)}
+</style>
+<header class="band top">
+  <div class="tools">
+    <h1>Patchbay DPB</h1>
+    <span class="sum" id="sum"></span>
+    <button class="btn" id="undo">Deshacer</button>
+    <button class="btn" data-open="dr-mon">Monitoreo</button>
+    <button class="btn" data-open="dr-cfg">Ajustes</button>
+    <button class="btn" id="fs">Pantalla completa</button>
+  </div>
+  <p class="sub techonly">Toca una entrada XLR para empezar una cadena: toma su color y parpadean los módulos libres de las etapas siguientes. Si brincas una etapa, esa etapa queda en bypass. La cadena termina al elegir una salida de la interfaz.</p>
+  <div id="msg" role="status">Listo. Toca una entrada XLR para empezar.</div>
+</header>
+
+<style>
+.rack{background:linear-gradient(180deg,light-dark(#eef0ed,#24282b),light-dark(#dfe3df,#1a1d1f));border:1px solid light-dark(#b9beb9,#0b0d0e);border-radius:14px;padding:16px 16px 12px;box-shadow:inset 0 1px 0 light-dark(#fff,rgba(255,255,255,.06)),0 8px 24px rgba(0,0,0,.18)}
+.board{position:relative;display:grid;grid-template-columns:1.45fr repeat(4,1fr);column-gap:clamp(10px,2.4vw,28px);min-width:520px}
+.board svg.wires{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0}
+.col{position:relative;z-index:1;display:grid;gap:8px;align-content:start}
+.ch{text-align:center;padding-bottom:6px}
+.ch b{display:block;font-size:15px;letter-spacing:.02em}.ch span{font-size:12px;color:var(--mut)}
+.col.off .pad{opacity:.35}
+.xrow{display:flex;gap:6px}
+.pad{--g:#18c27a;position:relative;touch-action:manipulation;height:56px;width:100%;padding:0 6px;cursor:pointer;border-radius:9px;border:1px solid light-dark(#aab0ab,#0b0d0e);background:linear-gradient(165deg,light-dark(#f4f6f4,#2c3134),light-dark(#d3d8d4,#16191b));box-shadow:inset 0 1px 0 light-dark(#fff,rgba(255,255,255,.09)),inset 0 -3px 5px rgba(0,0,0,.28),0 2px 3px rgba(0,0,0,.4);color:var(--mut);font-size:12.5px;line-height:1.15;display:flex;align-items:center;justify-content:center;gap:6px;transition:background .18s,box-shadow .18s,transform .06s,color .18s}
+.pad:active{transform:translateY(1px)}
+.pad .lb{overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.pad svg{width:22px;height:22px;flex:none}
+.pad.on{color:#101214;font-weight:600;border-color:color-mix(in srgb,var(--g) 55%,black);background:radial-gradient(circle at 50% 40%,color-mix(in srgb,var(--g) 25%,white) 0,var(--g) 52%,color-mix(in srgb,var(--g) 55%,black) 100%);box-shadow:0 0 16px color-mix(in srgb,var(--g) 60%,transparent),inset 0 1px 0 rgba(255,255,255,.55),inset 0 -4px 7px rgba(0,0,0,.25)}
+.pad.sel{outline:2px solid var(--ink);outline-offset:2px}
+@keyframes blink{50%{box-shadow:0 0 0 2px var(--g),0 0 16px var(--g)}}
+.pad.avail{outline:2px solid var(--g);outline-offset:1px;animation:blink .8s ease-in-out infinite;color:var(--ink)}
+@keyframes warm{0%,100%{opacity:1}50%{opacity:.25}}
+.pad.warm{--g:#f0a500!important;color:var(--ink);background:linear-gradient(165deg,color-mix(in srgb,var(--g) 70%,light-dark(#fff,#2c3134)),color-mix(in srgb,var(--g) 50%,light-dark(#d3d8d4,#16191b)));box-shadow:0 0 0 2px var(--g),0 0 14px color-mix(in srgb,var(--g) 60%,transparent),inset 0 -3px 5px rgba(0,0,0,.28);animation:warm .6s ease-in-out infinite}
+.pad.warm .lb{visibility:hidden}
+.pad.warm::after{content:"Calentando " attr(data-cd);position:absolute;inset:0;display:grid;place-items:center;font-size:12px;font-weight:600}
+.pad .ty{position:absolute;top:3px;right:5px;font-size:9.5px;font-weight:600;letter-spacing:.04em;opacity:.75}
+.ph{flex:none;width:40px;height:56px;border-radius:8px;cursor:pointer;font-size:11.5px;font-weight:600;color:var(--mut);border:1px solid light-dark(#aab0ab,#0b0d0e);background:linear-gradient(165deg,light-dark(#f4f6f4,#2c3134),light-dark(#d3d8d4,#16191b));box-shadow:inset 0 1px 0 light-dark(#fff,rgba(255,255,255,.09)),0 2px 3px rgba(0,0,0,.4);padding:0}
+.ph.on{color:#fff;border-color:#7d1c10;background:radial-gradient(circle at 50% 40%,#ff9a85 0,var(--ph) 50%,#8e2414 100%);box-shadow:0 0 14px rgba(226,69,47,.7),inset 0 1px 0 rgba(255,255,255,.5)}
+.ph:disabled{opacity:.4;cursor:not-allowed}
+.master{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:16px;padding-top:12px;border-top:1px solid var(--ln)}
+.mb{min-width:84px;height:48px;border-radius:9px;cursor:pointer;font-size:13px;font-weight:600;color:var(--mut);border:1px solid light-dark(#aab0ab,#0b0d0e);background:linear-gradient(165deg,light-dark(#f4f6f4,#2c3134),light-dark(#d3d8d4,#16191b));box-shadow:inset 0 1px 0 light-dark(#fff,rgba(255,255,255,.09)),inset 0 -3px 5px rgba(0,0,0,.28),0 2px 3px rgba(0,0,0,.4)}
+.mb.on{--g:var(--ok);color:#101214;background:radial-gradient(circle at 50% 40%,color-mix(in srgb,var(--g) 25%,white) 0,var(--g) 52%,color-mix(in srgb,var(--g) 55%,black) 100%);box-shadow:0 0 14px color-mix(in srgb,var(--g) 60%,transparent),inset 0 1px 0 rgba(255,255,255,.55)}
+.mb.fp.on{--g:var(--ph);color:#fff}
+.mb.reset{color:light-dark(#a3271a,#ff8a76)}
+</style>
+<section class="band" style="padding-top:18px">
+  <div class="rack">
+    <div class="scroll"><div class="board" id="board"></div></div>
+    <div class="master" id="master"></div>
+  </div>
+</section>
+
+<style>
+.mon .monhead{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;margin-bottom:12px}.monhead b{font-size:18px}.monhead span{color:var(--mut);font-size:14px}
+.mongrid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr))}
+.mongrid.off{opacity:.45;pointer-events:none}
+.fxcard,.mix{border:1px solid var(--ln);border-radius:12px;padding:12px;background:light-dark(rgba(255,255,255,.5),rgba(0,0,0,.18))}
+.fxpad{--g:#ff4fd8;height:64px;border-radius:10px;display:grid;place-items:center;align-content:center;gap:2px;border:1px solid light-dark(#aab0ab,#0b0d0e);background:linear-gradient(165deg,light-dark(#f4f6f4,#2c3134),light-dark(#d3d8d4,#16191b));box-shadow:inset 0 1px 0 light-dark(#fff,rgba(255,255,255,.09)),inset 0 -3px 5px rgba(0,0,0,.28),0 2px 3px rgba(0,0,0,.4);color:var(--mut)}
+.fxpad span{font-size:11px;letter-spacing:.06em}.fxpad b{font-size:15px}
+.fxpad.on{color:#fff;border-color:#8a1d77;background:radial-gradient(circle at 50% 40%,#ffb3f0 0,var(--g) 52%,#8a1d77 100%);box-shadow:0 0 16px rgba(255,79,216,.6),inset 0 1px 0 rgba(255,255,255,.5)}
+.seg{display:flex;margin:10px 0 0}.seg button{flex:1;min-height:40px;border:1px solid var(--ln);background:var(--pan);cursor:pointer;font-size:14px}.seg button:first-child{border-radius:8px 0 0 8px}.seg button:last-child{border-radius:0 8px 8px 0;border-left:0}.seg .on{background:var(--ink);color:var(--bg)}
+.lbl{font-size:12.5px;color:var(--mut);margin:10px 0 6px}
+.chips{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px}
+.chip{--g:#888;height:40px;padding:0;border-radius:8px;border:1px solid var(--ln);background:var(--pan);font-size:12px;font-weight:600;cursor:pointer;color:var(--mut);box-shadow:inset 0 -2px 3px rgba(0,0,0,.2)}
+.chip:not(:disabled){border-color:var(--g);color:var(--ink)}
+.chip.on{background:var(--g);color:#101214;box-shadow:0 0 10px color-mix(in srgb,var(--g) 60%,transparent)}
+.chip:disabled{opacity:.35;cursor:not-allowed}
+.fxr{width:100%;min-height:40px;margin-top:10px;border-radius:8px;border:1px solid var(--ln);background:var(--pan);cursor:pointer;font-weight:600;font-size:13px}
+.fxr.on{background:#ff4fd8;color:#fff;border-color:#a3218d;box-shadow:0 0 12px rgba(255,79,216,.5)}
+.sl{display:grid;grid-template-columns:52px 1fr 34px;align-items:center;gap:8px;font-size:13px;color:var(--mut);margin-top:8px}
+.sl input{width:100%;accent-color:#18c27a;height:28px}.sl output{text-align:right;color:var(--ink)}
+.mixh{display:flex;justify-content:space-between;align-items:baseline}.mixh span{font-size:12px;color:var(--mut)}
+</style>
+<div class="scrim" id="scrim" hidden></div>
+<div class="drawer wide" id="dr-mon" role="dialog" aria-label="Monitoreo" hidden>
+  <div class="dhead"><h2>Monitoreo H.P.</h2><button class="btn" data-close>Cerrar</button></div>
+  <div class="mon" id="mon"></div>
+</div>
+
+<style>
+.main{display:grid;gap:20px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:1000px){.main{grid-template-columns:minmax(0,1fr) 340px}}
+.chain{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:10px 0;border-top:1px solid var(--ln)}
+.chain.sel{background:light-dark(#eef2ef,#252a2d);margin:0 -14px;padding:10px 14px}
+.dot{width:14px;height:14px;border-radius:50%;flex:none;box-shadow:0 0 8px currentColor}
+.route{flex:1 1 260px;font-size:15px}
+.route i{font-style:normal;color:var(--mut)}
+.small{min-height:40px;padding:0 12px;font-size:14px}
+.small.on{border-color:var(--ok);color:var(--ok)}
+.empty{color:var(--mut);margin:0}
+#log{list-style:none;margin:0;padding:0;font:12.5px/1.5 "IBM Plex Mono",ui-monospace,monospace;max-height:420px;overflow:auto}
+#log li{padding:4px 0;border-top:1px solid var(--ln)}
+#log .t{color:var(--mut);margin-right:6px}#log .p{color:var(--ph)}#log .w{color:var(--wr)}#log .c{color:var(--ok)}
+.note{font-size:13px;color:var(--mut);margin:6px 0 0}
+</style>
+<section class="band main techonly" style="padding-top:0">
+  <div class="card">
+    <h2 id="chtitle">Cadenas</h2>
+    <div id="chains"></div>
+  </div>
+  <aside class="card techonly">
+    <h2>Comandos al hardware</h2>
+    <p class="note">C = carril (1 a 8). Lo que recibiría el ESP32.</p>
+    <ul id="log"></ul>
+  </aside>
+</section>
+
+<style>
+.cfg{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));margin-top:12px}
+.cfg .row{display:flex;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--ln)}
+.cfg .row span{width:24px;color:var(--mut);font-size:14px}
+.cfg input[type=text]{flex:1;min-height:44px;border:1px solid var(--ln);border-radius:8px;background:var(--bg);padding:0 10px}
+.cfg input[type=number]{width:76px;min-height:44px;border:1px solid var(--ln);border-radius:8px;background:var(--bg);padding:0 8px}
+.cfg label{font-size:13px;display:flex;align-items:center;gap:4px;min-height:44px;color:var(--mut)}
+details summary{cursor:pointer;font-weight:600;font-size:20px;min-height:44px;display:flex;align-items:center}
+</style>
+<div class="drawer wide" id="dr-cfg" role="dialog" aria-label="Ajustes" hidden>
+  <div class="dhead"><h2>Ajustes</h2><button class="btn" data-close>Cerrar</button></div>
+  <div class="cfgtop"><div>
+  <h3>Presets</h3>
+  <div class="tools">
+    <select id="psel" aria-label="Cargar preset"><option value="">Presets…</option></select>
+    <input id="pname" type="text" placeholder="Nombre del preset" aria-label="Nombre del preset">
+    <button class="btn" id="psave">Guardar</button>
+    <button class="btn" id="pdel">Borrar</button>
+  </div>
+  </div><div>
+  <h3>Vista</h3>
+  <div class="tools"><button class="btn" id="tech" aria-pressed="false">Modo técnico</button></div>
+  <p class="note">El modo técnico muestra la bitácora de comandos al hardware y los textos de ayuda.</p>
+  </div></div>
+  <h3>Slots</h3>
+  <p class="note">Nombre de cada entrada, módulo y salida. El número junto a cada módulo es su retardo de activación en segundos (más alto para bulbos). El tipo de entrada (micrófono, línea o instrumento) se muestra en el botón; el phantom solo aplica a micrófonos, y "Listón" lo bloquea. Todo se guarda solo en este navegador.</p>
+  <div class="cfg" id="cfg"></div>
+</div>
+
+<script>
+{
+const ST=['xlr','pre','eq','comp','out'];
+const SN={xlr:'XLR',pre:'PRE',eq:'EQ',comp:'COMP',out:'SALIDA'};
+const SS={xlr:'Entradas',pre:'Preamps',eq:'Ecualizadores',comp:'Compresores',out:'Interfaz'};
+const DEF={xlr:'Mic',pre:'Pre',eq:'EQ',comp:'Comp',out:'Int'};
+const HUES=[150,192,262,325,26,50,215,95];
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const XLR='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="10.5" y="1.4" width="3" height="3" rx="1" fill="currentColor"/><circle cx="7.6" cy="10.4" r="1.7" fill="currentColor"/><circle cx="16.4" cy="10.4" r="1.7" fill="currentColor"/><circle cx="12" cy="16.6" r="1.7" fill="currentColor"/></svg>';
+const JACK='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="12" r="5.5" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="12" r="2" fill="currentColor"/></svg>';
+const IT={mic:'Micrófono',line:'Línea',inst:'Instrumento'},ITS={mic:'MIC',line:'LÍN',inst:'INST'};
+const fresh=()=>{const n={};for(const s of ST)n[s]=Array.from({length:8},(_,i)=>`${DEF[s]} ${i+1}`);
+  return{names:n,ribbon:Array(8).fill(false),itype:Array(8).fill('mic'),ph:Array(8).fill(false),delay:{pre:Array(8).fill(3),eq:Array(8).fill(3),comp:Array(8).fill(3)},chains:[],m:{power:true,in:true,out:true,hp:false,fp:true},seq:1}};
+const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let S=store.get('dbp-cols-v1')||fresh();S.itype=S.itype||Array(8).fill('mic');
+const fillMon=()=>{S.inst=S.inst||Object.fromEntries(ST.map(k=>[k,Array(8).fill(true)]));S.fx=S.fx||{name:'Efecto',type:'rack'};S.hp=S.hp||[0,1,2,3].map(i=>({name:`Mezcla ${i+1}`,ch:[],fx:false,dry:70,wet:40}))};fillMon();
+let presets=store.get('dbp-cols-presets-v1')||[];
+let build=null,sel=null,lastTap={};const warming=new Map();const hist=[],logs=[];
+const $=id=>document.getElementById(id);
+const save=()=>store.set('dbp-cols-v1',S);
+const snap=()=>{hist.push(JSON.stringify(S));if(hist.length>50)hist.shift()};
+const say=(c,t)=>{const m=$('msg');m.className=c;m.textContent=t};
+const now=()=>{const d=new Date();return[d.getHours(),d.getMinutes(),d.getSeconds()].map(n=>String(n).padStart(2,'0')).join(':')};
+const log=(c,t)=>{logs.unshift({t:now(),c,x:t});if(logs.length>80)logs.pop()};
+const nm=(s,u)=>S.names[s][u];
+const NCH=8,hue=i=>Math.round(i*240/(NCH-1));
+const tone=(c,k)=>`hsl(${hue(c)} 88% ${46+k*5}%)`;
+const owner=(s,u)=>S.chains.find(c=>c[s]===u);
+const byId=id=>S.chains.find(c=>c.id===id);
+const freeLane=()=>{for(let i=1;i<=8;i++)if(!S.chains.some(c=>c.lane===i))return i;return 0};
+const freeCol=()=>{const u=new Set(S.chains.map(c=>c.col));let i=0;while(u.has(i))i++;return i};
+const routeText=c=>ST.map(s=>c[s]==null?(s==='out'?'<i>sin salida</i>':s==='xlr'?'':`<i>${SN[s]} bypass</i>`):esc(nm(s,c[s]))).filter(Boolean).join(' → ');
+
+function phSafe(x,fn){
+  const on=S.ph[x];if(on){log('p',`48V XLR ${x+1} OFF`);log('w','espera 1.5 s (descarga)')}
+  fn();if(on)log('p',`48V XLR ${x+1} ON`);}
+
+function warm(s,u){
+  const d=S.delay[s]?.[u]||0;if(!d)return;
+  const k=s+u,old=warming.get(k);if(old)clearTimeout(old.t);
+  log('c',`POWER ${SN[s]} ${u+1} ON`);log('w',`espera ${d} s (estabiliza)`);
+  warming.set(k,{end:Date.now()+d*1000,t:setTimeout(()=>{warming.delete(k);log('c',`${SN[s]} ${u+1} listo: ruta conectada`);render()},d*1000)});}
+setInterval(()=>{for(const [k,v] of warming){const el=document.querySelector(`[data-wk="${k}"]`);if(el)el.dataset.cd=Math.max(1,Math.ceil((v.end-Date.now())/1000))+' s'}},250);
+
+function startChain(x){
+  if(!S.m.power)return say('block','El sistema está apagado (POWER).');
+  const o=owner('xlr',x);
+  if(o){build=null;sel=sel===o.id?null:o.id;say('ok',sel?`Cadena de ${nm('xlr',x)} seleccionada. Doble toque en el XLR la elimina.`:'Selección quitada.');return render()}
+  if(build){const b=byId(build.id);finishBuild(b);}
+  const lane=freeLane();if(!lane)return say('block','Ya hay 8 cadenas: es el máximo de carriles.');
+  snap();const c={id:'c'+(S.seq++),lane,col:freeCol(),xlr:x,pre:null,eq:null,comp:null,out:null,fx:false};
+  S.chains.push(c);phSafe(x,()=>log('c',`IN XLR ${x+1} → C${lane}`));
+  build={id:c.id,k:0};sel=c.id;
+  say('ok',`Cadena nueva desde ${nm('xlr',x)}. Elige un preamp, o brinca a EQ, compresor o salida. Esc para terminar.`);render();}
+
+function finishBuild(c){if(!c)return;
+  for(let j=build.k+1;j<4;j++)if(c[ST[j]]==null)log('w',`${SN[ST[j]]} C${c.lane} bypass ON`);
+  build=null;}
+
+function pick(j,u){
+  const s=ST[j],o=owner(s,u);
+  if(build){const c=byId(build.id);
+    if(o&&o.id!==c.id){say('block',`${nm(s,u)} ya lo usa otra cadena.`);return}
+    if(!o&&j>build.k&&j>1&&c.pre==null&&S.ph[c.xlr]){say('block',`Bloqueado: ${nm('xlr',c.xlr)} tiene phantom y sin preamp los 48 V llegarían a ${nm(s,u)}. Elige un preamp o apaga el 48V.`);return}
+    if(!o&&j>build.k){snap();
+      for(let i=build.k+1;i<j;i++)log('w',`${SN[ST[i]]} C${c.lane} bypass ON`);
+      phSafe(c.xlr,()=>{
+        if(s==='out')log('c',`OUT C${c.lane} → ${nm(s,u)}`);
+        else{warm(s,u);log('c',`${SN[s]} C${c.lane} ⇄ ${SN[s]} ${u+1} (bypass OFF)`)}});
+      c[s]=u;build.k=j;
+      if(s==='out'){build=null;say('ok',`Cadena completa: ${routeText(c).replace(/<[^>]+>/g,'')}.`)}
+      else if(j>1&&c.pre==null&&S.itype[c.xlr]==='mic')say('warn',`${nm(s,u)} asignado sin preamp: la señal de micrófono llegará muy baja.`);
+      else if(j>1&&c.pre==null&&S.itype[c.xlr]==='inst')say('warn',`${nm(s,u)} asignado sin preamp: un instrumento necesita caja directa (DI) o entrada Hi-Z.`);
+      else if(j===1&&S.itype[c.xlr]==='line')say('warn',`${nm(s,u)} asignado con señal de línea: usa el pad o la entrada de línea del preamp para no saturar.`);
+      else say('ok',`${nm(s,u)} asignado. Sigue con la siguiente etapa o elige una salida.`);
+      return render();}
+  }
+  if(o){build=null;sel=sel===o.id?null:o.id;say('ok',sel?'Cadena seleccionada. Doble toque en un módulo lo quita (queda en bypass); doble toque en el XLR elimina la cadena.':'Selección quitada.');return render()}
+  say('warn','Primero toca una entrada XLR para empezar una cadena.');}
+
+function removeStage(id,s){const c=byId(id);if(!c||c[s]==null)return;
+  if(s==='pre'&&S.ph[c.xlr]&&(c.eq!=null||c.comp!=null||c.out!=null))return say('block',`Bloqueado: sin preamp, el phantom de ${nm('xlr',c.xlr)} llegaría a la siguiente etapa. Apaga el 48V primero.`);
+  snap();
+  phSafe(c.xlr,()=>{if(s==='out')log('c',`OUT C${c.lane} OFF`);else{log('c',`${SN[s]} C${c.lane} ⇄ ${SN[s]} ${c[s]+1} OFF`);log('w',`${SN[s]} C${c.lane} bypass ON`)}});
+  c[s]=null;say('ok',`${SN[s]} quitado: ${s==='out'?'la cadena queda sin salida':'esa etapa queda en bypass'}.`);render();}
+
+function delChain(id){const c=byId(id);if(!c)return;snap();
+  phSafe(c.xlr,()=>{log('c',`IN XLR ${c.xlr+1} → C${c.lane} OFF`);for(const s of ['pre','eq','comp'])if(c[s]!=null)log('c',`${SN[s]} C${c.lane} ⇄ ${SN[s]} ${c[s]+1} OFF`);if(c.out!=null)log('c',`OUT C${c.lane} OFF`);if(c.fx)log('c',`FX C${c.lane} OFF`)});
+  S.chains=S.chains.filter(x=>x.id!==id);if(build&&build.id===id)build=null;if(sel===id)sel=null;
+  say('ok','Cadena eliminada.');render();}
+
+function toggleFx(id){const c=byId(id);if(!c)return;
+  if(!S.m.hp)return say('block','Activa H.P. (módulo de monitoreo) para mandar cadenas al efecto.');
+  snap();c.fx=!c.fx;log('c',`FX C${c.lane} ${c.fx?'ON':'OFF'} (envío a efectos, solo audífonos)`);
+  say('ok',c.fx?`Cadena C${c.lane} enviada al efecto. El retorno va solo a audífonos.`:`Envío a efecto apagado en C${c.lane}.`);render();}
+
+function togglePh(x){
+  if(!S.m.power)return say('block','El sistema está apagado (POWER).');
+  if(S.itype[x]!=='mic')return say('block',`${nm('xlr',x)} es entrada de ${IT[S.itype[x]].toLowerCase()}: el phantom solo aplica a micrófonos.`);
+  if(S.ribbon[x])return say('block',`${nm('xlr',x)} está marcado como listón: el phantom puede dañarlo.`);
+  if(!S.m.fp&&!S.ph[x])return say('block','F.P. está apagado: enciéndelo para habilitar el phantom.');
+  const oc=owner('xlr',x);if(!S.ph[x]&&oc&&oc.pre==null&&(oc.eq!=null||oc.comp!=null||oc.out!=null))return say('block',`No se enciende el 48V: la cadena de ${nm('xlr',x)} no pasa por un preamp.`);
+  snap();S.ph[x]=!S.ph[x];log('p',`48V XLR ${x+1} ${S.ph[x]?'ON':'OFF'}`);
+  say(S.ph[x]?'warn':'ok',S.ph[x]?`Phantom encendido en ${nm('xlr',x)}.`:`Phantom apagado en ${nm('xlr',x)}.`);render();}
+
+function master(k){snap();S.m[k]=!S.m[k];const on=S.m[k];
+  const T={power:'Sistema',in:'Entradas (matriz XLR)',out:'Salidas a la interfaz',hp:'Módulo de monitoreo H.P.',fp:'Phantom general F.P.'};
+  if(k==='fp'&&!on){S.ph.forEach((p,i)=>{if(p){S.ph[i]=false;log('p',`48V XLR ${i+1} OFF`)}})}
+  if(k==='hp'&&!on)S.chains.forEach(c=>{if(c.fx){c.fx=false;log('c',`FX C${c.lane} OFF`)}});
+  if(k==='power'&&!on){S.ph.forEach((p,i)=>{if(p)log('p',`48V XLR ${i+1} OFF`)});S.ph=S.ph.map(()=>false);build=null}
+  log(k==='fp'?'p':'c',`${k.toUpperCase()} ${on?'ON':'OFF'}`);
+  say(on?'ok':'warn',`${T[k]}: ${on?'encendido':'apagado'}.${k==='out'&&!on?' Las cadenas siguen armadas pero no llegan a la interfaz.':''}`);render();}
+
+function resetAll(){snap();S.ph.forEach((p,i)=>{if(p)log('p',`48V XLR ${i+1} OFF`)});if(S.ph.some(Boolean))log('w','espera 1.5 s (descarga)');
+  S.ph=S.ph.map(()=>false);S.chains.forEach(c=>log('c',`C${c.lane} todo OFF, bypass ON`));S.chains=[];build=null;sel=null;
+  say('ok','Todo desconectado y phantom apagado. Usa Deshacer si fue por error.');render();}
+
+function renderMon(){
+  const off=!S.m.hp||!S.m.power;
+  const chip=(x,on,attr)=>{const c=owner('xlr',x);return`<button class="chip${on&&c?' on':''}" style="--g:${tone(x,1)}" ${attr} ${c?'':'disabled'} aria-pressed="${!!(on&&c)}" aria-label="${esc(nm('xlr',x))}">${x+1}</button>`};
+  const sending=S.chains.some(c=>c.fx);
+  $('mon').innerHTML=`<div class="monhead"><span>${off?(S.m.power?'Monitoreo apagado. <button class="btn" data-m="hp" style="margin-left:8px">Encender H.P.</button>':'El sistema está apagado (POWER).'):'El efecto solo llega a los audífonos, nunca a la grabación. Los números son las entradas XLR con cadena.'}</span></div>
+  <div class="mongrid${off?' off':''}">
+    <div class="fxcard"><div class="fxpad${sending&&!off?' on':''}"><span>EFECTO</span><b>${esc(S.fx.name)}</b></div>
+      <div class="seg"><button data-fxt="pedal" class="${S.fx.type==='pedal'?'on':''}" aria-pressed="${S.fx.type==='pedal'}">Pedal</button><button data-fxt="rack" class="${S.fx.type==='rack'?'on':''}" aria-pressed="${S.fx.type==='rack'}">Rack</button></div>
+      <div class="lbl">Envío al efecto (se suman)</div><div class="chips">${[0,1,2,3,4,5,6,7].map(x=>chip(x,owner('xlr',x)?.fx,`data-fxs="${x}"`)).join('')}</div></div>
+    ${S.hp.map((m,i)=>`<div class="mix"><div class="mixh"><b>${esc(m.name)}</b><span>Audífonos ${i+1}</span></div>
+      <div class="lbl">Canales en seco</div><div class="chips">${[0,1,2,3,4,5,6,7].map(x=>chip(x,m.ch.includes(x),`data-mx="${i}" data-mxc="${x}"`)).join('')}</div>
+      <button class="fxr${m.fx?' on':''}" data-mxf="${i}" aria-pressed="${m.fx}">Retorno del efecto ${m.fx?'ON':'OFF'}</button>
+      <label class="sl">Seco<input type="range" min="0" max="100" value="${m.dry}" data-mv="${i}" data-mk="dry"><output>${m.dry}</output></label>
+      <label class="sl">Efecto<input type="range" min="0" max="100" value="${m.wet}" data-mv="${i}" data-mk="wet"><output>${m.wet}</output></label></div>`).join('')}
+  </div>`;}
+
+function fxType(t){if(S.fx.type===t)return;snap();S.fx.type=t;log('c',t==='pedal'?'FX TIPO pedal: envío a nivel instrumento (reamp), retorno por DI':'FX TIPO rack: nivel de línea');say('ok',t==='pedal'?'Efecto tipo pedal: el envío baja a nivel de instrumento y el retorno pasa por caja directa.':'Efecto tipo rack: envío y retorno a nivel de línea.');render()}
+function mixCh(i,x){const c=owner('xlr',x);if(!c)return;snap();const m=S.hp[i],k=m.ch.indexOf(x);if(k>=0)m.ch.splice(k,1);else m.ch.push(x);
+  log('c',`HP M${i+1} ← C${c.lane} (${nm('xlr',x)}) ${k>=0?'OFF':'ON'}`);say('ok',`${m.name}: ${nm('xlr',x)} ${k>=0?'fuera de':'en'} la mezcla.`);render()}
+function mixFx(i){snap();const m=S.hp[i];m.fx=!m.fx;log('c',`HP M${i+1} ← retorno FX ${m.fx?'ON':'OFF'}`);
+  say(m.fx&&!S.chains.some(c=>c.fx)?'warn':'ok',m.fx?(S.chains.some(c=>c.fx)?`${m.name} escucha el efecto.`:`${m.name} escuchará el efecto, pero ninguna cadena le manda señal todavía.`):`${m.name} sin efecto.`);render()}
+
+function render(){
+  const avail=new Set();
+  if(build){const c=byId(build.id);for(let j=build.k+1;j<5;j++)for(let u=0;u<8;u++)if(S.inst[ST[j]][u]&&!owner(ST[j],u))avail.add(ST[j]+u);}
+  const g=build?tone(byId(build.id).xlr,0):'';
+  $('board').innerHTML='<svg class="wires" id="wires"></svg>'+ST.map((s,j)=>`<div class="col${(s==='xlr'&&!S.m.in)||(s==='out'&&!S.m.out)||!S.m.power?' off':''}"><div class="ch"><b>${SN[s]}</b><span>${SS[s]}</span></div>${Array.from({length:8},(_,u)=>{if(!S.inst[s][u])return '';
+    const o=owner(s,u),on=!!o,av=avail.has(s+u),wm=on&&warming.has(s+u);
+    const st=on?` style="--g:${tone(o.xlr,j)}"`:av?` style="--g:${g}"`:'';
+    const cls=`pad${on?' on':''}${av?' avail':''}${wm?' warm':''}${o&&o.id===sel?' sel':''}`;
+    const wv=wm?warming.get(s+u):null,cd=wv?Math.max(1,Math.ceil((wv.end-Date.now())/1000))+' s':'';
+    const pad=`<button class="${cls}"${st} data-s="${j}" data-u="${u}" data-wk="${s+u}" data-cd="${cd}" id="p-${s}-${u}" aria-pressed="${on}" aria-label="${esc(nm(s,u))}${s==='xlr'?', '+IT[S.itype[u]]:''}">${s==='xlr'?(S.itype[u]==='mic'?XLR:JACK)+`<span class="ty">${ITS[S.itype[u]]}</span>`:''}<span class="lb">${esc(nm(s,u))}</span></button>`;
+    return s==='xlr'?`<div class="xrow"><button class="ph${S.ph[u]?' on':''}" data-ph="${u}" ${S.ribbon[u]||S.itype[u]!=='mic'?'disabled':''} aria-pressed="${S.ph[u]}" aria-label="Phantom 48 V de ${esc(nm(s,u))}">48V</button>${pad}</div>`:pad}).join('')}</div>`).join('');
+  const M=[['reset','RESET'],['power','POWER'],['in','IN'],['out','OUT'],['hp','H.P.'],['fp','F.P.']];
+  $('master').innerHTML=M.map(([k,l])=>k==='reset'?`<button class="mb reset" data-m="reset">${l}</button>`:`<button class="mb${k==='fp'?' fp':''}${S.m[k]?' on':''}" data-m="${k}" aria-pressed="${S.m[k]}">${l}</button>`).join('');
+  const TECH=document.body.classList.contains('tech');const shown=TECH?S.chains:S.chains.filter(c=>c.id===sel);
+  $('chtitle').textContent=TECH?'Cadenas':'Cadena seleccionada';
+  $('chains').innerHTML=shown.length?shown.slice().sort((a,b)=>a.lane-b.lane).map(c=>`<div class="chain${c.id===sel?' sel':''}"><span class="dot" style="color:${tone(c.xlr,1)};background:${tone(c.xlr,1)}"></span><b>C${c.lane}</b><span class="route">${routeText(c)}</span>${['pre','eq','comp','out'].filter(s=>c[s]!=null).map(s=>`<button class="btn small" data-rm="${c.id}" data-st="${s}">Quitar ${SN[s]}</button>`).join('')}<button class="btn small${c.fx?' on':''}" data-fx="${c.id}" aria-pressed="${c.fx}">FX ${c.fx?'ON':'OFF'}</button><button class="btn small" data-del="${c.id}">Eliminar</button></div>`).join(''):(TECH||!S.chains.length?'<p class="empty">Sin cadenas. Toca una entrada XLR del tablero para empezar.</p>':'<p class="empty">Toca un botón encendido para ver y editar su cadena.</p>');
+  $('log').innerHTML=logs.length?logs.map(l=>`<li><span class="t">${l.t}</span><span class="${l.c}">${esc(l.x)}</span></li>`).join(''):'<li>Sin comandos todavía.</li>';
+  const n=S.chains.length,p=S.ph.filter(Boolean).length;
+  $('sum').innerHTML=`<b>${n}</b> de 8 cadenas · <b>${p}</b> con 48 V`;
+  $('psel').innerHTML='<option value="">Presets…</option>'+presets.map((x,i)=>`<option value="${i}">${esc(x.name)}</option>`).join('');
+  $('undo').disabled=!hist.length;
+  renderMon();save();requestAnimationFrame(wires);}
+
+function wires(){
+  const sv=$('wires');if(!sv)return;const b=$('board').getBoundingClientRect();
+  sv.setAttribute('viewBox',`0 0 ${b.width} ${b.height}`);
+  sv.innerHTML=S.chains.map(c=>{const pts=ST.filter(s=>c[s]!=null).map(s=>{const r=$(`p-${s}-${c[s]}`).getBoundingClientRect();return{l:r.left-b.left,r:r.right-b.left,y:r.top-b.top+r.height/2}});
+    let d='';for(let i=1;i<pts.length;i++){const a=pts.at(i-1),z=pts.at(i),m=(a.r+z.l)/2;d+=`M${a.r} ${a.y}C${m} ${a.y} ${m} ${z.y} ${z.l} ${z.y}`}
+    return d?`<path d="${d}" fill="none" stroke="${tone(c.xlr,2)}" stroke-width="4" stroke-linecap="round" opacity="${c.id===sel?1:.75}"/>`:''}).join('');}
+new ResizeObserver(()=>wires()).observe($('board'));
+
+function rmSlot(st,u){
+  const left=S.inst[st].filter(Boolean).length;if(left<=1)return say('block',`Debe quedar al menos un ${SN[st]}.`);
+  snap();const c=owner(st,u),n=nm(st,u);
+  let phOff=false;if(st==='pre'&&c&&S.ph[c.xlr]){S.ph[c.xlr]=false;phOff=true;log('p',`48V XLR ${c.xlr+1} OFF (sin preamp)`)}
+  if(c){phSafe(c.xlr,()=>{if(st==='xlr'){log('c',`IN XLR ${u+1} → C${c.lane} OFF`);['pre','eq','comp'].forEach(k=>{if(c[k]!=null)log('c',`${SN[k]} C${c.lane} ⇄ ${SN[k]} ${c[k]+1} OFF`)});if(c.out!=null)log('c',`OUT C${c.lane} OFF`)}
+      else if(st==='out')log('c',`OUT C${c.lane} OFF`);else{log('c',`${SN[st]} C${c.lane} ⇄ ${SN[st]} ${u+1} OFF`);log('w',`${SN[st]} C${c.lane} bypass ON`)}});
+    if(st==='xlr'){S.chains=S.chains.filter(x=>x.id!==c.id);S.hp.forEach(m=>{m.ch=m.ch.filter(x=>x!==u)})}else c[st]=null;}
+  if(st==='xlr'&&S.ph[u]){S.ph[u]=false;log('p',`48V XLR ${u+1} OFF`)}
+  S.inst[st][u]=false;build=null;sel=null;
+  say(phOff?'warn':'ok',`${n} quitado del rack${c?(st==='xlr'?' y se eliminó su cadena':st==='out'?'; su cadena quedó sin salida':'; esa etapa quedó en bypass'):''}.${phOff?' Se apagó el phantom porque la cadena ya no pasa por un preamp.':''}`);render();renderCfg();}
+function addSlot(st){const u=S.inst[st].indexOf(false);if(u<0)return;snap();S.inst[st][u]=true;say('ok',`${nm(st,u)} agregado al rack.`);render();renderCfg();}
+function renderCfg(){
+  $('cfg').innerHTML=ST.map(s=>`<div class="card"><h2>${SN[s]} <small style="font-size:13px;font-weight:400;color:var(--mut)">${SS[s]}</small></h2>${S.names[s].map((n,u)=>!S.inst[s][u]?'':`<div class="row"><span>${u+1}</span><input type="text" value="${esc(n)}" data-cs="${s}" data-cu="${u}" aria-label="Nombre ${SN[s]} ${u+1}">${s==='xlr'?`<select data-it="${u}" aria-label="Tipo de entrada ${u+1}" style="min-height:44px;border:1px solid var(--ln);border-radius:8px;background:var(--bg);padding:0 6px">${Object.keys(IT).map(k=>`<option value="${k}"${S.itype[u]===k?' selected':''}>${IT[k]}</option>`).join('')}</select>${S.itype[u]==='mic'?`<label><input type="checkbox" data-rb="${u}"${S.ribbon[u]?' checked':''}> Listón</label>`:''}`:''}${S.delay[s]?`<label><input type="number" min="0" max="900" value="${S.delay[s][u]}" data-dl="${s}" data-du="${u}" aria-label="Retardo ${SN[s]} ${u+1} en segundos"> s</label>`:''}<button class="x" data-rmslot="${s}" data-u="${u}" aria-label="Quitar ${esc(n)}">✕</button></div>`).join('')}${S.inst[s].some(v=>!v)?`<button class="btn" data-addslot="${s}" style="margin-top:10px">Agregar ${SN[s]}</button>`:''}</div>`).join('')+`<div class="card"><h2>Monitoreo</h2><div class="row"><span>FX</span><input type="text" value="${esc(S.fx.name)}" data-fxn="1" aria-label="Nombre del efecto"></div>${S.hp.map((m,i)=>`<div class="row"><span>${i+1}</span><input type="text" value="${esc(m.name)}" data-mxn="${i}" aria-label="Nombre de la mezcla ${i+1}"></div>`).join('')}</div>`;}
+
+const openDr=id=>{document.querySelectorAll('.drawer').forEach(d=>d.hidden=d.id!==id);$('scrim').hidden=false};
+const closeDr=()=>{document.querySelectorAll('.drawer').forEach(d=>d.hidden=true);$('scrim').hidden=true};
+const anyDr=()=>[...document.querySelectorAll('.drawer')].some(d=>!d.hidden);
+document.addEventListener('click',e=>{
+  const o=e.target.closest('[data-open]');if(o)return openDr(o.dataset.open);
+  if(e.target.closest('[data-close]')||e.target.id==='scrim')return closeDr();
+  const p=e.target.closest('.pad');if(p){const j=+p.dataset.s,u=+p.dataset.u,k=j+'-'+u,t=Date.now();
+    if(lastTap.k===k&&t-lastTap.t<400&&lastTap.owned){lastTap={};const o=owner(ST[j],u);if(o){build=null;sel=null;return j===0?delChain(o.id):removeStage(o.id,ST[j])}}
+    lastTap={k,t,owned:!!owner(ST[j],u)};
+    return j===0?startChain(u):pick(j,u)}
+  const h=e.target.closest('[data-ph]');if(h)return togglePh(+h.dataset.ph);
+  const m=e.target.closest('[data-m]');if(m)return m.dataset.m==='reset'?resetAll():master(m.dataset.m);
+  const r=e.target.closest('[data-rm]');if(r)return removeStage(r.dataset.rm,r.dataset.st);
+  const f=e.target.closest('[data-fx]');if(f)return toggleFx(f.dataset.fx);
+  const d=e.target.closest('[data-del]');if(d)return delChain(d.dataset.del);
+  const rs=e.target.closest('[data-rmslot]');if(rs)return rmSlot(rs.dataset.rmslot,+rs.dataset.u);
+  const as=e.target.closest('[data-addslot]');if(as)return addSlot(as.dataset.addslot);
+  const fs=e.target.closest('[data-fxs]');if(fs){const c=owner('xlr',+fs.dataset.fxs);return c&&toggleFx(c.id)}
+  const ft=e.target.closest('[data-fxt]');if(ft)return fxType(ft.dataset.fxt);
+  const mc=e.target.closest('[data-mxc]');if(mc)return mixCh(+mc.dataset.mx,+mc.dataset.mxc);
+  const mf=e.target.closest('[data-mxf]');if(mf)return mixFx(+mf.dataset.mxf);
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&anyDr())return closeDr();if(e.key==='Escape'&&build){finishBuild(byId(build.id));say('ok','Cadena terminada; las etapas sin módulo quedan en bypass.');render()}});
+document.addEventListener('input',e=>{const t=e.target;if(t.dataset.mv){t.nextElementSibling.value=t.value}});
+document.addEventListener('change',e=>{const t=e.target;
+  if(t.dataset.mv){snap();const i=+t.dataset.mv,k=t.dataset.mk;S.hp[i][k]=+t.value;log('c',`HP M${i+1} VOL ${k==='dry'?'seco':'efecto'} ${t.value}`);save();return}
+  if(t.dataset.fxn!==undefined){snap();S.fx.name=t.value.trim()||S.fx.name;render();return}
+  if(t.dataset.mxn){snap();const i=+t.dataset.mxn;S.hp[i].name=t.value.trim()||S.hp[i].name;render();return}
+  if(t.dataset.cs){snap();S.names[t.dataset.cs][+t.dataset.cu]=t.value.trim()||S.names[t.dataset.cs][+t.dataset.cu];render();renderCfg()}
+  if(t.dataset.rb){snap();const u=+t.dataset.rb;S.ribbon[u]=t.checked;if(t.checked&&S.ph[u]){S.ph[u]=false;log('p',`48V XLR ${u+1} OFF`);say('warn',`${nm('xlr',u)} marcado como listón: phantom apagado.`)}render()}
+  if(t.dataset.it){snap();const u=+t.dataset.it;S.itype[u]=t.value;if(t.value!=='mic'){S.ribbon[u]=false;if(S.ph[u]){S.ph[u]=false;log('p',`48V XLR ${u+1} OFF`)}}say('ok',`${nm('xlr',u)}: entrada de ${IT[t.value].toLowerCase()}.`);render();renderCfg()}
+  if(t.dataset.dl){snap();S.delay[t.dataset.dl][+t.dataset.du]=Math.max(0,Math.min(900,+t.value||0));render()}});
+$('undo').onclick=()=>{if(!hist.length)return;S=JSON.parse(hist.pop());fillMon();build=null;sel=null;log('w','Deshacer');say('ok','Se deshizo el último cambio.');render();renderCfg()};
+$('psave').onclick=()=>{const name=$('pname').value.trim()||('Sesión '+(presets.length+1));$('pname').value='';
+  const i=presets.findIndex(p=>p.name===name),p={name,state:JSON.parse(JSON.stringify(S))};if(i>=0)presets[i]=p;else presets.push(p);
+  store.set('dbp-cols-presets-v1',presets);say('ok',`Preset "${name}" guardado.`);render()};
+$('psel').onchange=e=>{const v=e.target.value,p=presets[v];if(!p)return;snap();build=null;sel=null;
+  if(S.ph.some(Boolean)){S.ph.forEach((x,i)=>{if(x)log('p',`48V XLR ${i+1} OFF`)});log('w','espera 1.5 s (descarga)')}
+  log('c',`CARGA preset "${p.name}"`);S=JSON.parse(JSON.stringify(p.state));fillMon();S.ph.forEach((x,i)=>{if(x)log('p',`48V XLR ${i+1} ON`)});
+  say('ok',`Preset "${p.name}" cargado.`);render();renderCfg();$('psel').value=v};
+$('pdel').onclick=()=>{const i=$('psel').value;if(i==='')return say('warn','Elige primero un preset en la lista.');const n=presets[i].name;presets.splice(i,1);store.set('dbp-cols-presets-v1',presets);say('ok',`Preset "${n}" borrado.`);render()};
+const setTech=on=>{document.body.classList.toggle('tech',on);$('tech').textContent=on?'Modo técnico: ON':'Modo técnico';$('tech').setAttribute('aria-pressed',on);store.set('dpb-tech',on)};
+setTech(store.get('dpb-tech')===true);
+$('tech').onclick=()=>{setTech(!document.body.classList.contains('tech'));render()};
+render();renderCfg();
+$('fs').onclick=()=>{try{if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen().catch(()=>say('warn','Este navegador no permite pantalla completa aquí.'))}catch(e){say('warn','Este navegador no permite pantalla completa aquí.')}};
+document.addEventListener('fullscreenchange',()=>{$('fs').textContent=document.fullscreenElement?'Salir de pantalla completa':'Pantalla completa'});
+try{if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
+}
+</script>
+</body>
+</html>

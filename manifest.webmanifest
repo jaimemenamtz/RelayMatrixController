@@ -1,0 +1,18 @@
+{
+  "name": "Patchbay DPB",
+  "short_name": "DPB",
+  "description": "Control del patchbay digital DPB: cadenas XLR, PRE, EQ, COMP e interfaz.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "landscape",
+  "background_color": "#141618",
+  "theme_color": "#141618",
+  "lang": "es-MX",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
