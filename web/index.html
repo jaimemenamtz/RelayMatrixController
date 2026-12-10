@@ -41,8 +41,15 @@ body:not(.tech) .techonly{display:none!important}
 .scrim{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:19;animation:fade .2s ease-out}
 .cfg .x{flex:none;width:40px;min-height:40px;border:1px solid var(--ln);background:transparent;border-radius:8px;cursor:pointer;color:var(--mut)}.cfg .x:hover{color:var(--ph);border-color:var(--ph)}
 .cfgtop{display:flex;flex-wrap:wrap;gap:8px 48px}
-.drawer .cfg{grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr))}
-@media(min-width:760px){.drawer .cfg>.card:first-child{grid-column:span 2}}
+.drawer .cfg{grid-template-columns:minmax(0,1fr);margin-top:6px}
+.ctabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.ctab{min-height:40px;padding:0 16px;border-radius:99px;border:1px solid var(--ln);background:var(--pan);cursor:pointer;font-weight:600;font-size:14px}
+.ctab.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+@media(min-width:700px){.drawer .cfg .card{display:grid;grid-template-columns:1fr 1fr;column-gap:28px}.drawer .cfg .card>h2,.drawer .cfg .card>.btn{grid-column:1/-1;justify-self:start}}
+.drawer .cfg .row{padding:4px 0}.drawer .cfg input[type=text],.drawer .cfg select{min-height:40px}
+.short .drawer{max-height:96vh}.short .dhead{padding:8px 0}.short .drawer h3{margin:8px 0 6px}.short .drawer .note{display:none}
+.short .mix,.short .fxcard{padding:8px 10px}.short .lbl{margin:6px 0 4px}.short .chip{height:30px}.short .fxr{min-height:32px;margin-top:6px}
+.short .sl{margin-top:2px}.short .sl input{height:22px}.short .fxpad{height:46px}.short .seg{margin-top:6px}.short .seg button{min-height:34px}.short .monhead{margin-bottom:6px;font-size:13px}
 .drawer .cfg input[type=number]{width:56px}.drawer .cfg .row span{width:16px}
 @keyframes pop{from{opacity:0;transform:translate(-50%,-47%) scale(.96)}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}
 @keyframes fade{from{opacity:0}}
@@ -225,7 +232,7 @@ const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){retu
 let S=store.get('dbp-cols-v1')||fresh();S.itype=S.itype||Array(8).fill('mic');
 const fillMon=()=>{S.inst=S.inst||Object.fromEntries(ST.map(k=>[k,Array(8).fill(true)]));S.fx=S.fx||{name:'Efecto',type:'rack'};S.hp=S.hp||[0,1,2,3].map(i=>({name:`Mezcla ${i+1}`,ch:[],fx:false,dry:70,wet:40}))};fillMon();
 let presets=store.get('dbp-cols-presets-v1')||[];
-let build=null,sel=null,lastTap={};const warming=new Map();const hist=[],logs=[];
+let build=null,sel=null,lastTap={},cfgTab='xlr';const warming=new Map();const hist=[],logs=[];
 const $=id=>document.getElementById(id);
 const save=()=>store.set('dbp-cols-v1',S);
 const snap=()=>{hist.push(JSON.stringify(S));if(hist.length>50)hist.shift()};
@@ -402,7 +409,8 @@ function rmSlot(st,u){
   say(phOff?'warn':'ok',`${n} quitado del rack${c?(st==='xlr'?' y se eliminó su cadena':st==='out'?'; su cadena quedó sin salida':'; esa etapa quedó en bypass'):''}.${phOff?' Se apagó el phantom porque la cadena ya no pasa por un preamp.':''}`);render();renderCfg();}
 function addSlot(st){const u=S.inst[st].indexOf(false);if(u<0)return;snap();S.inst[st][u]=true;say('ok',`${nm(st,u)} agregado al rack.`);render();renderCfg();}
 function renderCfg(){
-  $('cfg').innerHTML=ST.map(s=>`<div class="card"><h2>${SN[s]} <small style="font-size:13px;font-weight:400;color:var(--mut)">${SS[s]}</small></h2>${S.names[s].map((n,u)=>!S.inst[s][u]?'':`<div class="row"><span>${u+1}</span><input type="text" value="${esc(n)}" data-cs="${s}" data-cu="${u}" aria-label="Nombre ${SN[s]} ${u+1}">${s==='xlr'?`<select data-it="${u}" aria-label="Tipo de entrada ${u+1}" style="min-height:44px;border:1px solid var(--ln);border-radius:8px;background:var(--bg);padding:0 6px">${Object.keys(IT).map(k=>`<option value="${k}"${S.itype[u]===k?' selected':''}>${IT[k]}</option>`).join('')}</select>${S.itype[u]==='mic'?`<label><input type="checkbox" data-rb="${u}"${S.ribbon[u]?' checked':''}> Listón</label>`:''}`:''}${S.delay[s]?`<label><input type="number" min="0" max="900" value="${S.delay[s][u]}" data-dl="${s}" data-du="${u}" aria-label="Retardo ${SN[s]} ${u+1} en segundos"> s</label>`:''}<button class="x" data-rmslot="${s}" data-u="${u}" aria-label="Quitar ${esc(n)}">✕</button></div>`).join('')}${S.inst[s].some(v=>!v)?`<button class="btn" data-addslot="${s}" style="margin-top:10px">Agregar ${SN[s]}</button>`:''}</div>`).join('')+`<div class="card"><h2>Monitoreo</h2><div class="row"><span>FX</span><input type="text" value="${esc(S.fx.name)}" data-fxn="1" aria-label="Nombre del efecto"></div>${S.hp.map((m,i)=>`<div class="row"><span>${i+1}</span><input type="text" value="${esc(m.name)}" data-mxn="${i}" aria-label="Nombre de la mezcla ${i+1}"></div>`).join('')}</div>`;}
+  const cards=ST.map(s=>`<div class="card"><h2>${SN[s]} <small style="font-size:13px;font-weight:400;color:var(--mut)">${SS[s]}</small></h2>${S.names[s].map((n,u)=>!S.inst[s][u]?'':`<div class="row"><span>${u+1}</span><input type="text" value="${esc(n)}" data-cs="${s}" data-cu="${u}" aria-label="Nombre ${SN[s]} ${u+1}">${s==='xlr'?`<select data-it="${u}" aria-label="Tipo de entrada ${u+1}" style="min-height:44px;border:1px solid var(--ln);border-radius:8px;background:var(--bg);padding:0 6px">${Object.keys(IT).map(k=>`<option value="${k}"${S.itype[u]===k?' selected':''}>${IT[k]}</option>`).join('')}</select>${S.itype[u]==='mic'?`<label><input type="checkbox" data-rb="${u}"${S.ribbon[u]?' checked':''}> Listón</label>`:''}`:''}${S.delay[s]?`<label><input type="number" min="0" max="900" value="${S.delay[s][u]}" data-dl="${s}" data-du="${u}" aria-label="Retardo ${SN[s]} ${u+1} en segundos"> s</label>`:''}<button class="x" data-rmslot="${s}" data-u="${u}" aria-label="Quitar ${esc(n)}">✕</button></div>`).join('')}${S.inst[s].some(v=>!v)?`<button class="btn" data-addslot="${s}" style="margin-top:10px">Agregar ${SN[s]}</button>`:''}</div>`);cards.push(`<div class="card"><h2>Monitoreo</h2><div class="row"><span>FX</span><input type="text" value="${esc(S.fx.name)}" data-fxn="1" aria-label="Nombre del efecto"></div>${S.hp.map((m,i)=>`<div class="row"><span>${i+1}</span><input type="text" value="${esc(m.name)}" data-mxn="${i}" aria-label="Nombre de la mezcla ${i+1}"></div>`).join('')}</div>`);
+  const T=[...ST,'mon'];$('cfg').innerHTML=`<div class="ctabs" role="tablist">${T.map(t=>`<button class="ctab${cfgTab===t?' on':''}" role="tab" aria-selected="${cfgTab===t}" data-ctab="${t}">${t==='mon'?'Monitoreo':SN[t]}</button>`).join('')}</div>`+cards[T.indexOf(cfgTab)];}
 
 const openDr=id=>{document.querySelectorAll('.drawer').forEach(d=>d.hidden=d.id!==id);$('scrim').hidden=false};
 const closeDr=()=>{document.querySelectorAll('.drawer').forEach(d=>d.hidden=true);$('scrim').hidden=true};
@@ -419,6 +427,7 @@ document.addEventListener('click',e=>{
   const r=e.target.closest('[data-rm]');if(r)return removeStage(r.dataset.rm,r.dataset.st);
   const f=e.target.closest('[data-fx]');if(f)return toggleFx(f.dataset.fx);
   const d=e.target.closest('[data-del]');if(d)return delChain(d.dataset.del);
+  const ct=e.target.closest('[data-ctab]');if(ct){cfgTab=ct.dataset.ctab;return renderCfg()}
   const rs=e.target.closest('[data-rmslot]');if(rs)return rmSlot(rs.dataset.rmslot,+rs.dataset.u);
   const as=e.target.closest('[data-addslot]');if(as)return addSlot(as.dataset.addslot);
   const fs=e.target.closest('[data-fxs]');if(fs){const c=owner('xlr',+fs.dataset.fxs);return c&&toggleFx(c.id)}
