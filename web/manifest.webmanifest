@@ -1,7 +1,7 @@
 {
-  "name": "Patchbay DBP",
-  "short_name": "DBP",
-  "description": "Control del patchbay digital DBP: cadenas XLR, PRE, EQ, COMP e interfaz.",
+  "name": "Patchbay DPB",
+  "short_name": "DPB",
+  "description": "Control del patchbay digital DPB: cadenas XLR, PRE, EQ, COMP e interfaz.",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",

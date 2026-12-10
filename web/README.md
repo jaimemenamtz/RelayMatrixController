@@ -1,6 +1,6 @@
-# DBP · app de control web
+# DPB · app de control web
 
-Interfaz de control del patchbay DBP: columnas XLR → PRE → EQ → COMP → Salida, cadenas con color por entrada, bypass, phantom por entrada, retardo de activación, módulo de monitoreo (FX y 4 mezclas de audífonos) y presets.
+Interfaz de control del patchbay DPB: columnas XLR → PRE → EQ → COMP → Salida, cadenas con color por entrada, bypass, phantom por entrada, retardo de activación, módulo de monitoreo (FX y 4 mezclas de audífonos) y presets.
 
 Por ahora es un **prototipo sin hardware**: el panel "Comandos al hardware" muestra lo que recibiría el ESP32. Los presets y la configuración se guardan en el navegador de cada tablet.
 
@@ -11,8 +11,8 @@ Requisito: Docker activado en UGOS y acceso por SSH.
 1. Entra al NAS por SSH y ve a tu carpeta de apps:
    ```
    cd /volume1/Apps
-   git clone -b web-nas https://github.com/jaimemenamtz/RelayMatrixController.git DBP
-   cd DBP/web
+   git clone -b web-nas https://github.com/jaimemenamtz/RelayMatrixController.git DPB
+   cd DPB/web
    ```
 2. Levanta el contenedor:
    ```
@@ -26,7 +26,7 @@ Requisito: Docker activado en UGOS y acceso por SSH.
 
 Para actualizar después de un cambio en el repo:
 ```
-cd /volume1/Apps/DBP && git pull
+cd /volume1/Apps/DPB && git pull
 ```
 No hace falta reiniciar el contenedor: nginx sirve la carpeta directamente.
 

@@ -1,9 +1,9 @@
-# Sirve la app de control DBP en el NAS.
+# Sirve la app de control DPB en el NAS.
 # Abrir en la tablet: http://IP-DEL-NAS:8090
 services:
-  dbp-web:
+  dpb-web:
     image: nginx:alpine
-    container_name: dbp-web
+    container_name: dpb-web
     restart: unless-stopped
     ports:
       - "8090:80"
