@@ -34,6 +34,14 @@ button,select,input{font:inherit;font-size:16px;color:inherit}
 .scroll{overflow-x:auto}
 body:not(.tech) .techonly{display:none!important}
 @media(min-width:1000px){body:not(.tech) .main{grid-template-columns:minmax(0,1fr)}}
+.top h1{font-size:24px;margin-right:auto}.top .sum{margin-left:0}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(560px,100%);background:var(--bg);border-left:1px solid var(--ln);box-shadow:-12px 0 32px rgba(0,0,0,.35);overflow:auto;padding:0 18px 40px;z-index:20}
+.drawer.wide{width:min(1100px,100%)}
+.drawer[hidden],.scrim[hidden]{display:none}
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:19}
+.dhead{display:flex;align-items:center;justify-content:space-between;gap:12px;position:sticky;top:0;background:var(--bg);padding:14px 0;z-index:1;border-bottom:1px solid var(--ln);margin-bottom:10px}
+.drawer h3{font-size:16px;margin:18px 0 8px}
+.drawer .tools{margin-top:0}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -49,19 +57,16 @@ header.band{padding-bottom:0}
 #msg{margin-top:14px;padding:10px 14px;border-radius:8px;border:1px solid var(--ln);background:var(--pan);min-height:46px}
 #msg.warn{border-color:var(--wr)}#msg.block{border-color:var(--ph)}#msg.ok{border-color:var(--ok)}
 </style>
-<header class="band">
-  <h1>Patchbay DPB</h1>
-  <p class="sub techonly">Toca una entrada XLR para empezar una cadena: toma su color y parpadean los módulos libres de las etapas siguientes. Si brincas una etapa, esa etapa queda en bypass. La cadena termina al elegir una salida de la interfaz.</p>
+<header class="band top">
   <div class="tools">
-    <button class="btn" id="undo">Deshacer</button>
-    <button class="btn" id="tech" aria-pressed="false">Modo técnico</button>
-    <button class="btn" id="fs">Pantalla completa</button>
-    <select id="psel" aria-label="Cargar preset"><option value="">Presets…</option></select>
-    <input id="pname" type="text" placeholder="Nombre del preset" aria-label="Nombre del preset">
-    <button class="btn" id="psave">Guardar preset</button>
-    <button class="btn" id="pdel">Borrar preset</button>
+    <h1>Patchbay DPB</h1>
     <span class="sum" id="sum"></span>
+    <button class="btn" id="undo">Deshacer</button>
+    <button class="btn" data-open="dr-mon">Monitoreo</button>
+    <button class="btn" data-open="dr-cfg">Ajustes</button>
+    <button class="btn" id="fs">Pantalla completa</button>
   </div>
+  <p class="sub techonly">Toca una entrada XLR para empezar una cadena: toma su color y parpadean los módulos libres de las etapas siguientes. Si brincas una etapa, esa etapa queda en bypass. La cadena termina al elegir una salida de la interfaz.</p>
   <div id="msg" role="status">Listo. Toca una entrada XLR para empezar.</div>
 </header>
 
@@ -124,9 +129,11 @@ header.band{padding-bottom:0}
 .sl input{width:100%;accent-color:#18c27a;height:28px}.sl output{text-align:right;color:var(--ink)}
 .mixh{display:flex;justify-content:space-between;align-items:baseline}.mixh span{font-size:12px;color:var(--mut)}
 </style>
-<section class="band" style="padding-top:0">
-  <div class="rack mon" id="mon"></div>
-</section>
+<div class="scrim" id="scrim" hidden></div>
+<div class="drawer wide" id="dr-mon" role="dialog" aria-label="Monitoreo" hidden>
+  <div class="dhead"><h2>Monitoreo H.P.</h2><button class="btn" data-close>Cerrar</button></div>
+  <div class="mon" id="mon"></div>
+</div>
 
 <style>
 .main{display:grid;gap:20px;grid-template-columns:minmax(0,1fr)}
@@ -165,13 +172,22 @@ header.band{padding-bottom:0}
 .cfg label{font-size:13px;display:flex;align-items:center;gap:4px;min-height:44px;color:var(--mut)}
 details summary{cursor:pointer;font-weight:600;font-size:20px;min-height:44px;display:flex;align-items:center}
 </style>
-<section class="band techonly" style="padding-top:0">
-  <details>
-    <summary>Configuración de slots</summary>
-    <p class="note">Nombre de cada entrada, módulo y salida. "Seg." = retardo de activación del módulo en segundos (más alto para bulbos). El tipo de entrada (micrófono, línea o instrumento) se muestra en el botón; el phantom solo aplica a micrófonos, y "Listón" lo bloquea. Todo se guarda solo en este navegador.</p>
-    <div class="cfg" id="cfg"></div>
-  </details>
-</section>
+<div class="drawer" id="dr-cfg" role="dialog" aria-label="Ajustes" hidden>
+  <div class="dhead"><h2>Ajustes</h2><button class="btn" data-close>Cerrar</button></div>
+  <h3>Presets</h3>
+  <div class="tools">
+    <select id="psel" aria-label="Cargar preset"><option value="">Presets…</option></select>
+    <input id="pname" type="text" placeholder="Nombre del preset" aria-label="Nombre del preset">
+    <button class="btn" id="psave">Guardar</button>
+    <button class="btn" id="pdel">Borrar</button>
+  </div>
+  <h3>Vista</h3>
+  <div class="tools"><button class="btn" id="tech" aria-pressed="false">Modo técnico</button></div>
+  <p class="note">El modo técnico muestra la bitácora de comandos al hardware y los textos de ayuda.</p>
+  <h3>Slots</h3>
+  <p class="note">Nombre de cada entrada, módulo y salida. "Seg." = retardo de activación del módulo en segundos (más alto para bulbos). El tipo de entrada (micrófono, línea o instrumento) se muestra en el botón; el phantom solo aplica a micrófonos, y "Listón" lo bloquea. Todo se guarda solo en este navegador.</p>
+  <div class="cfg" id="cfg"></div>
+</div>
 
 <script>
 {
@@ -294,7 +310,7 @@ function renderMon(){
   const off=!S.m.hp||!S.m.power;
   const chip=(x,on,attr)=>{const c=owner('xlr',x);return`<button class="chip${on&&c?' on':''}" style="--g:${tone(x,1)}" ${attr} ${c?'':'disabled'} aria-pressed="${!!(on&&c)}" aria-label="${esc(nm('xlr',x))}">${x+1}</button>`};
   const sending=S.chains.some(c=>c.fx);
-  $('mon').innerHTML=`<div class="monhead"><b>Monitoreo H.P.</b><span>${off?'Apagado: enciende H.P. en la barra de botones.':'El efecto solo llega a los audífonos, nunca a la grabación. Los números son las entradas XLR con cadena.'}</span></div>
+  $('mon').innerHTML=`<div class="monhead"><span>${off?(S.m.power?'Monitoreo apagado. <button class="btn" data-m="hp" style="margin-left:8px">Encender H.P.</button>':'El sistema está apagado (POWER).'):'El efecto solo llega a los audífonos, nunca a la grabación. Los números son las entradas XLR con cadena.'}</span></div>
   <div class="mongrid${off?' off':''}">
     <div class="fxcard"><div class="fxpad${sending&&!off?' on':''}"><span>EFECTO</span><b>${esc(S.fx.name)}</b></div>
       <div class="seg"><button data-fxt="pedal" class="${S.fx.type==='pedal'?'on':''}" aria-pressed="${S.fx.type==='pedal'}">Pedal</button><button data-fxt="rack" class="${S.fx.type==='rack'?'on':''}" aria-pressed="${S.fx.type==='rack'}">Rack</button></div>
@@ -346,7 +362,12 @@ new ResizeObserver(()=>wires()).observe($('board'));
 function renderCfg(){
   $('cfg').innerHTML=ST.map(s=>`<div class="card"><h2>${SN[s]} · ${SS[s]}</h2>${S.names[s].map((n,u)=>`<div class="row"><span>${u+1}</span><input type="text" value="${esc(n)}" data-cs="${s}" data-cu="${u}" aria-label="Nombre ${SN[s]} ${u+1}">${s==='xlr'?`<select data-it="${u}" aria-label="Tipo de entrada ${u+1}" style="min-height:44px;border:1px solid var(--ln);border-radius:8px;background:var(--bg);padding:0 6px">${Object.keys(IT).map(k=>`<option value="${k}"${S.itype[u]===k?' selected':''}>${IT[k]}</option>`).join('')}</select>${S.itype[u]==='mic'?`<label><input type="checkbox" data-rb="${u}"${S.ribbon[u]?' checked':''}> Listón</label>`:''}`:''}${S.delay[s]?`<label>Seg.<input type="number" min="0" max="900" value="${S.delay[s][u]}" data-dl="${s}" data-du="${u}" aria-label="Retardo ${SN[s]} ${u+1}"></label>`:''}</div>`).join('')}</div>`).join('')+`<div class="card"><h2>Monitoreo</h2><div class="row"><span>FX</span><input type="text" value="${esc(S.fx.name)}" data-fxn="1" aria-label="Nombre del efecto"></div>${S.hp.map((m,i)=>`<div class="row"><span>${i+1}</span><input type="text" value="${esc(m.name)}" data-mxn="${i}" aria-label="Nombre de la mezcla ${i+1}"></div>`).join('')}</div>`;}
 
+const openDr=id=>{document.querySelectorAll('.drawer').forEach(d=>d.hidden=d.id!==id);$('scrim').hidden=false};
+const closeDr=()=>{document.querySelectorAll('.drawer').forEach(d=>d.hidden=true);$('scrim').hidden=true};
+const anyDr=()=>[...document.querySelectorAll('.drawer')].some(d=>!d.hidden);
 document.addEventListener('click',e=>{
+  const o=e.target.closest('[data-open]');if(o)return openDr(o.dataset.open);
+  if(e.target.closest('[data-close]')||e.target.id==='scrim')return closeDr();
   const p=e.target.closest('.pad');if(p){const j=+p.dataset.s,u=+p.dataset.u;return j===0?startChain(u):pick(j,u)}
   const h=e.target.closest('[data-ph]');if(h)return togglePh(+h.dataset.ph);
   const m=e.target.closest('[data-m]');if(m)return m.dataset.m==='reset'?resetAll():master(m.dataset.m);
@@ -358,7 +379,7 @@ document.addEventListener('click',e=>{
   const mc=e.target.closest('[data-mxc]');if(mc)return mixCh(+mc.dataset.mx,+mc.dataset.mxc);
   const mf=e.target.closest('[data-mxf]');if(mf)return mixFx(+mf.dataset.mxf);
 });
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&build){finishBuild(byId(build.id));say('ok','Cadena terminada; las etapas sin módulo quedan en bypass.');render()}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&anyDr())return closeDr();if(e.key==='Escape'&&build){finishBuild(byId(build.id));say('ok','Cadena terminada; las etapas sin módulo quedan en bypass.');render()}});
 document.addEventListener('input',e=>{const t=e.target;if(t.dataset.mv){t.nextElementSibling.value=t.value}});
 document.addEventListener('change',e=>{const t=e.target;
   if(t.dataset.mv){snap();const i=+t.dataset.mv,k=t.dataset.mk;S.hp[i][k]=+t.value;log('c',`HP M${i+1} VOL ${k==='dry'?'seco':'efecto'} ${t.value}`);save();return}
