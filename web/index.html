@@ -39,6 +39,10 @@ body:not(.tech) .techonly{display:none!important}
 .drawer.wide{width:min(1260px,96vw)}
 .drawer[hidden],.scrim[hidden]{display:none}
 .scrim{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:19;animation:fade .2s ease-out}
+.cfgtop{display:flex;flex-wrap:wrap;gap:8px 48px}
+.drawer .cfg{grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr))}
+@media(min-width:760px){.drawer .cfg>.card:first-child{grid-column:span 2}}
+.drawer .cfg input[type=number]{width:56px}.drawer .cfg .row span{width:16px}
 @keyframes pop{from{opacity:0;transform:translate(-50%,-47%) scale(.96)}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}
 @keyframes fade{from{opacity:0}}
 @media(min-width:1000px){.drawer .mongrid{grid-template-columns:repeat(5,minmax(0,1fr))}}
@@ -175,8 +179,9 @@ header.band{padding-bottom:0}
 .cfg label{font-size:13px;display:flex;align-items:center;gap:4px;min-height:44px;color:var(--mut)}
 details summary{cursor:pointer;font-weight:600;font-size:20px;min-height:44px;display:flex;align-items:center}
 </style>
-<div class="drawer" id="dr-cfg" role="dialog" aria-label="Ajustes" hidden>
+<div class="drawer wide" id="dr-cfg" role="dialog" aria-label="Ajustes" hidden>
   <div class="dhead"><h2>Ajustes</h2><button class="btn" data-close>Cerrar</button></div>
+  <div class="cfgtop"><div>
   <h3>Presets</h3>
   <div class="tools">
     <select id="psel" aria-label="Cargar preset"><option value="">Presets…</option></select>
@@ -184,11 +189,13 @@ details summary{cursor:pointer;font-weight:600;font-size:20px;min-height:44px;di
     <button class="btn" id="psave">Guardar</button>
     <button class="btn" id="pdel">Borrar</button>
   </div>
+  </div><div>
   <h3>Vista</h3>
   <div class="tools"><button class="btn" id="tech" aria-pressed="false">Modo técnico</button></div>
   <p class="note">El modo técnico muestra la bitácora de comandos al hardware y los textos de ayuda.</p>
+  </div></div>
   <h3>Slots</h3>
-  <p class="note">Nombre de cada entrada, módulo y salida. "Seg." = retardo de activación del módulo en segundos (más alto para bulbos). El tipo de entrada (micrófono, línea o instrumento) se muestra en el botón; el phantom solo aplica a micrófonos, y "Listón" lo bloquea. Todo se guarda solo en este navegador.</p>
+  <p class="note">Nombre de cada entrada, módulo y salida. El número junto a cada módulo es su retardo de activación en segundos (más alto para bulbos). El tipo de entrada (micrófono, línea o instrumento) se muestra en el botón; el phantom solo aplica a micrófonos, y "Listón" lo bloquea. Todo se guarda solo en este navegador.</p>
   <div class="cfg" id="cfg"></div>
 </div>
 
@@ -363,7 +370,7 @@ function wires(){
 new ResizeObserver(()=>wires()).observe($('board'));
 
 function renderCfg(){
-  $('cfg').innerHTML=ST.map(s=>`<div class="card"><h2>${SN[s]} · ${SS[s]}</h2>${S.names[s].map((n,u)=>`<div class="row"><span>${u+1}</span><input type="text" value="${esc(n)}" data-cs="${s}" data-cu="${u}" aria-label="Nombre ${SN[s]} ${u+1}">${s==='xlr'?`<select data-it="${u}" aria-label="Tipo de entrada ${u+1}" style="min-height:44px;border:1px solid var(--ln);border-radius:8px;background:var(--bg);padding:0 6px">${Object.keys(IT).map(k=>`<option value="${k}"${S.itype[u]===k?' selected':''}>${IT[k]}</option>`).join('')}</select>${S.itype[u]==='mic'?`<label><input type="checkbox" data-rb="${u}"${S.ribbon[u]?' checked':''}> Listón</label>`:''}`:''}${S.delay[s]?`<label>Seg.<input type="number" min="0" max="900" value="${S.delay[s][u]}" data-dl="${s}" data-du="${u}" aria-label="Retardo ${SN[s]} ${u+1}"></label>`:''}</div>`).join('')}</div>`).join('')+`<div class="card"><h2>Monitoreo</h2><div class="row"><span>FX</span><input type="text" value="${esc(S.fx.name)}" data-fxn="1" aria-label="Nombre del efecto"></div>${S.hp.map((m,i)=>`<div class="row"><span>${i+1}</span><input type="text" value="${esc(m.name)}" data-mxn="${i}" aria-label="Nombre de la mezcla ${i+1}"></div>`).join('')}</div>`;}
+  $('cfg').innerHTML=ST.map(s=>`<div class="card"><h2>${SN[s]} <small style="font-size:13px;font-weight:400;color:var(--mut)">${SS[s]}</small></h2>${S.names[s].map((n,u)=>`<div class="row"><span>${u+1}</span><input type="text" value="${esc(n)}" data-cs="${s}" data-cu="${u}" aria-label="Nombre ${SN[s]} ${u+1}">${s==='xlr'?`<select data-it="${u}" aria-label="Tipo de entrada ${u+1}" style="min-height:44px;border:1px solid var(--ln);border-radius:8px;background:var(--bg);padding:0 6px">${Object.keys(IT).map(k=>`<option value="${k}"${S.itype[u]===k?' selected':''}>${IT[k]}</option>`).join('')}</select>${S.itype[u]==='mic'?`<label><input type="checkbox" data-rb="${u}"${S.ribbon[u]?' checked':''}> Listón</label>`:''}`:''}${S.delay[s]?`<label><input type="number" min="0" max="900" value="${S.delay[s][u]}" data-dl="${s}" data-du="${u}" aria-label="Retardo ${SN[s]} ${u+1} en segundos"> s</label>`:''}</div>`).join('')}</div>`).join('')+`<div class="card"><h2>Monitoreo</h2><div class="row"><span>FX</span><input type="text" value="${esc(S.fx.name)}" data-fxn="1" aria-label="Nombre del efecto"></div>${S.hp.map((m,i)=>`<div class="row"><span>${i+1}</span><input type="text" value="${esc(m.name)}" data-mxn="${i}" aria-label="Nombre de la mezcla ${i+1}"></div>`).join('')}</div>`;}
 
 const openDr=id=>{document.querySelectorAll('.drawer').forEach(d=>d.hidden=d.id!==id);$('scrim').hidden=false};
 const closeDr=()=>{document.querySelectorAll('.drawer').forEach(d=>d.hidden=true);$('scrim').hidden=true};
