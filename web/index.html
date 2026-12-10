@@ -39,6 +39,7 @@ body:not(.tech) .techonly{display:none!important}
 .drawer.wide{width:min(1260px,96vw)}
 .drawer[hidden],.scrim[hidden]{display:none}
 .scrim{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:19;animation:fade .2s ease-out}
+.cfg .x{flex:none;width:40px;min-height:40px;border:1px solid var(--ln);background:transparent;border-radius:8px;cursor:pointer;color:var(--mut)}.cfg .x:hover{color:var(--ph);border-color:var(--ph)}
 .cfgtop{display:flex;flex-wrap:wrap;gap:8px 48px}
 .drawer .cfg{grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr))}
 @media(min-width:760px){.drawer .cfg>.card:first-child{grid-column:span 2}}
@@ -214,7 +215,7 @@ const fresh=()=>{const n={};for(const s of ST)n[s]=Array.from({length:8},(_,i)=>
   return{names:n,ribbon:Array(8).fill(false),itype:Array(8).fill('mic'),ph:Array(8).fill(false),delay:{pre:Array(8).fill(3),eq:Array(8).fill(3),comp:Array(8).fill(3)},chains:[],m:{power:true,in:true,out:true,hp:false,fp:true},seq:1}};
 const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 let S=store.get('dbp-cols-v1')||fresh();S.itype=S.itype||Array(8).fill('mic');
-const fillMon=()=>{S.fx=S.fx||{name:'Efecto',type:'rack'};S.hp=S.hp||[0,1,2,3].map(i=>({name:`Mezcla ${i+1}`,ch:[],fx:false,dry:70,wet:40}))};fillMon();
+const fillMon=()=>{S.inst=S.inst||Object.fromEntries(ST.map(k=>[k,Array(8).fill(true)]));S.fx=S.fx||{name:'Efecto',type:'rack'};S.hp=S.hp||[0,1,2,3].map(i=>({name:`Mezcla ${i+1}`,ch:[],fx:false,dry:70,wet:40}))};fillMon();
 let presets=store.get('dbp-cols-presets-v1')||[];
 let build=null,sel=null,lastTap={};const warming=new Map();const hist=[],logs=[];
 const $=id=>document.getElementById(id);
@@ -340,9 +341,9 @@ function mixFx(i){snap();const m=S.hp[i];m.fx=!m.fx;log('c',`HP M${i+1} ← reto
 
 function render(){
   const avail=new Set();
-  if(build){const c=byId(build.id);for(let j=build.k+1;j<5;j++)for(let u=0;u<8;u++)if(!owner(ST[j],u))avail.add(ST[j]+u);}
+  if(build){const c=byId(build.id);for(let j=build.k+1;j<5;j++)for(let u=0;u<8;u++)if(S.inst[ST[j]][u]&&!owner(ST[j],u))avail.add(ST[j]+u);}
   const g=build?tone(byId(build.id).xlr,0):'';
-  $('board').innerHTML='<svg class="wires" id="wires"></svg>'+ST.map((s,j)=>`<div class="col${(s==='xlr'&&!S.m.in)||(s==='out'&&!S.m.out)||!S.m.power?' off':''}"><div class="ch"><b>${SN[s]}</b><span>${SS[s]}</span></div>${Array.from({length:8},(_,u)=>{
+  $('board').innerHTML='<svg class="wires" id="wires"></svg>'+ST.map((s,j)=>`<div class="col${(s==='xlr'&&!S.m.in)||(s==='out'&&!S.m.out)||!S.m.power?' off':''}"><div class="ch"><b>${SN[s]}</b><span>${SS[s]}</span></div>${Array.from({length:8},(_,u)=>{if(!S.inst[s][u])return '';
     const o=owner(s,u),on=!!o,av=avail.has(s+u),wm=on&&warming.has(s+u);
     const st=on?` style="--g:${tone(o.xlr,j)}"`:av?` style="--g:${g}"`:'';
     const cls=`pad${on?' on':''}${av?' avail':''}${wm?' warm':''}${o&&o.id===sel?' sel':''}`;
@@ -369,8 +370,19 @@ function wires(){
     return d?`<path d="${d}" fill="none" stroke="${tone(c.xlr,2)}" stroke-width="4" stroke-linecap="round" opacity="${c.id===sel?1:.75}"/>`:''}).join('');}
 new ResizeObserver(()=>wires()).observe($('board'));
 
+function rmSlot(st,u){
+  const left=S.inst[st].filter(Boolean).length;if(left<=1)return say('block',`Debe quedar al menos un ${SN[st]}.`);
+  snap();const c=owner(st,u),n=nm(st,u);
+  let phOff=false;if(st==='pre'&&c&&S.ph[c.xlr]){S.ph[c.xlr]=false;phOff=true;log('p',`48V XLR ${c.xlr+1} OFF (sin preamp)`)}
+  if(c){phSafe(c.xlr,()=>{if(st==='xlr'){log('c',`IN XLR ${u+1} → C${c.lane} OFF`);['pre','eq','comp'].forEach(k=>{if(c[k]!=null)log('c',`${SN[k]} C${c.lane} ⇄ ${SN[k]} ${c[k]+1} OFF`)});if(c.out!=null)log('c',`OUT C${c.lane} OFF`)}
+      else if(st==='out')log('c',`OUT C${c.lane} OFF`);else{log('c',`${SN[st]} C${c.lane} ⇄ ${SN[st]} ${u+1} OFF`);log('w',`${SN[st]} C${c.lane} bypass ON`)}});
+    if(st==='xlr'){S.chains=S.chains.filter(x=>x.id!==c.id);S.hp.forEach(m=>{m.ch=m.ch.filter(x=>x!==u)})}else c[st]=null;}
+  if(st==='xlr'&&S.ph[u]){S.ph[u]=false;log('p',`48V XLR ${u+1} OFF`)}
+  S.inst[st][u]=false;build=null;sel=null;
+  say(phOff?'warn':'ok',`${n} quitado del rack${c?(st==='xlr'?' y se eliminó su cadena':st==='out'?'; su cadena quedó sin salida':'; esa etapa quedó en bypass'):''}.${phOff?' Se apagó el phantom porque la cadena ya no pasa por un preamp.':''}`);render();renderCfg();}
+function addSlot(st){const u=S.inst[st].indexOf(false);if(u<0)return;snap();S.inst[st][u]=true;say('ok',`${nm(st,u)} agregado al rack.`);render();renderCfg();}
 function renderCfg(){
-  $('cfg').innerHTML=ST.map(s=>`<div class="card"><h2>${SN[s]} <small style="font-size:13px;font-weight:400;color:var(--mut)">${SS[s]}</small></h2>${S.names[s].map((n,u)=>`<div class="row"><span>${u+1}</span><input type="text" value="${esc(n)}" data-cs="${s}" data-cu="${u}" aria-label="Nombre ${SN[s]} ${u+1}">${s==='xlr'?`<select data-it="${u}" aria-label="Tipo de entrada ${u+1}" style="min-height:44px;border:1px solid var(--ln);border-radius:8px;background:var(--bg);padding:0 6px">${Object.keys(IT).map(k=>`<option value="${k}"${S.itype[u]===k?' selected':''}>${IT[k]}</option>`).join('')}</select>${S.itype[u]==='mic'?`<label><input type="checkbox" data-rb="${u}"${S.ribbon[u]?' checked':''}> Listón</label>`:''}`:''}${S.delay[s]?`<label><input type="number" min="0" max="900" value="${S.delay[s][u]}" data-dl="${s}" data-du="${u}" aria-label="Retardo ${SN[s]} ${u+1} en segundos"> s</label>`:''}</div>`).join('')}</div>`).join('')+`<div class="card"><h2>Monitoreo</h2><div class="row"><span>FX</span><input type="text" value="${esc(S.fx.name)}" data-fxn="1" aria-label="Nombre del efecto"></div>${S.hp.map((m,i)=>`<div class="row"><span>${i+1}</span><input type="text" value="${esc(m.name)}" data-mxn="${i}" aria-label="Nombre de la mezcla ${i+1}"></div>`).join('')}</div>`;}
+  $('cfg').innerHTML=ST.map(s=>`<div class="card"><h2>${SN[s]} <small style="font-size:13px;font-weight:400;color:var(--mut)">${SS[s]}</small></h2>${S.names[s].map((n,u)=>!S.inst[s][u]?'':`<div class="row"><span>${u+1}</span><input type="text" value="${esc(n)}" data-cs="${s}" data-cu="${u}" aria-label="Nombre ${SN[s]} ${u+1}">${s==='xlr'?`<select data-it="${u}" aria-label="Tipo de entrada ${u+1}" style="min-height:44px;border:1px solid var(--ln);border-radius:8px;background:var(--bg);padding:0 6px">${Object.keys(IT).map(k=>`<option value="${k}"${S.itype[u]===k?' selected':''}>${IT[k]}</option>`).join('')}</select>${S.itype[u]==='mic'?`<label><input type="checkbox" data-rb="${u}"${S.ribbon[u]?' checked':''}> Listón</label>`:''}`:''}${S.delay[s]?`<label><input type="number" min="0" max="900" value="${S.delay[s][u]}" data-dl="${s}" data-du="${u}" aria-label="Retardo ${SN[s]} ${u+1} en segundos"> s</label>`:''}<button class="x" data-rmslot="${s}" data-u="${u}" aria-label="Quitar ${esc(n)}">✕</button></div>`).join('')}${S.inst[s].some(v=>!v)?`<button class="btn" data-addslot="${s}" style="margin-top:10px">Agregar ${SN[s]}</button>`:''}</div>`).join('')+`<div class="card"><h2>Monitoreo</h2><div class="row"><span>FX</span><input type="text" value="${esc(S.fx.name)}" data-fxn="1" aria-label="Nombre del efecto"></div>${S.hp.map((m,i)=>`<div class="row"><span>${i+1}</span><input type="text" value="${esc(m.name)}" data-mxn="${i}" aria-label="Nombre de la mezcla ${i+1}"></div>`).join('')}</div>`;}
 
 const openDr=id=>{document.querySelectorAll('.drawer').forEach(d=>d.hidden=d.id!==id);$('scrim').hidden=false};
 const closeDr=()=>{document.querySelectorAll('.drawer').forEach(d=>d.hidden=true);$('scrim').hidden=true};
@@ -387,6 +399,8 @@ document.addEventListener('click',e=>{
   const r=e.target.closest('[data-rm]');if(r)return removeStage(r.dataset.rm,r.dataset.st);
   const f=e.target.closest('[data-fx]');if(f)return toggleFx(f.dataset.fx);
   const d=e.target.closest('[data-del]');if(d)return delChain(d.dataset.del);
+  const rs=e.target.closest('[data-rmslot]');if(rs)return rmSlot(rs.dataset.rmslot,+rs.dataset.u);
+  const as=e.target.closest('[data-addslot]');if(as)return addSlot(as.dataset.addslot);
   const fs=e.target.closest('[data-fxs]');if(fs){const c=owner('xlr',+fs.dataset.fxs);return c&&toggleFx(c.id)}
   const ft=e.target.closest('[data-fxt]');if(ft)return fxType(ft.dataset.fxt);
   const mc=e.target.closest('[data-mxc]');if(mc)return mixCh(+mc.dataset.mx,+mc.dataset.mxc);
