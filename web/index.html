@@ -32,6 +32,8 @@ button,select,input{font:inherit;font-size:16px;color:inherit}
 .btn{min-height:44px;padding:0 16px;border:1px solid var(--ln);background:var(--pan);border-radius:8px;cursor:pointer}
 .card{background:var(--pan);border:1px solid var(--ln);border-radius:12px;padding:14px}
 .scroll{overflow-x:auto}
+body:not(.tech) .techonly{display:none!important}
+@media(min-width:1000px){body:not(.tech) .main{grid-template-columns:minmax(0,1fr)}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -49,9 +51,10 @@ header.band{padding-bottom:0}
 </style>
 <header class="band">
   <h1>Patchbay DPB</h1>
-  <p class="sub">Toca una entrada XLR para empezar una cadena: toma su color y parpadean los módulos libres de las etapas siguientes. Si brincas una etapa, esa etapa queda en bypass. La cadena termina al elegir una salida de la interfaz.</p>
+  <p class="sub techonly">Toca una entrada XLR para empezar una cadena: toma su color y parpadean los módulos libres de las etapas siguientes. Si brincas una etapa, esa etapa queda en bypass. La cadena termina al elegir una salida de la interfaz.</p>
   <div class="tools">
     <button class="btn" id="undo">Deshacer</button>
+    <button class="btn" id="tech" aria-pressed="false">Modo técnico</button>
     <button class="btn" id="fs">Pantalla completa</button>
     <select id="psel" aria-label="Cargar preset"><option value="">Presets…</option></select>
     <input id="pname" type="text" placeholder="Nombre del preset" aria-label="Nombre del preset">
@@ -143,10 +146,10 @@ header.band{padding-bottom:0}
 </style>
 <section class="band main" style="padding-top:0">
   <div class="card">
-    <h2>Cadenas</h2>
+    <h2 id="chtitle">Cadenas</h2>
     <div id="chains"></div>
   </div>
-  <aside class="card">
+  <aside class="card techonly">
     <h2>Comandos al hardware</h2>
     <p class="note">C = carril (1 a 8). Lo que recibiría el ESP32.</p>
     <ul id="log"></ul>
@@ -162,7 +165,7 @@ header.band{padding-bottom:0}
 .cfg label{font-size:13px;display:flex;align-items:center;gap:4px;min-height:44px;color:var(--mut)}
 details summary{cursor:pointer;font-weight:600;font-size:20px;min-height:44px;display:flex;align-items:center}
 </style>
-<section class="band" style="padding-top:0">
+<section class="band techonly" style="padding-top:0">
   <details>
     <summary>Configuración de slots</summary>
     <p class="note">Nombre de cada entrada, módulo y salida. "Seg." = retardo de activación del módulo en segundos (más alto para bulbos). El tipo de entrada (micrófono, línea o instrumento) se muestra en el botón; el phantom solo aplica a micrófonos, y "Listón" lo bloquea. Todo se guarda solo en este navegador.</p>
@@ -322,7 +325,9 @@ function render(){
     return s==='xlr'?`<div class="xrow"><button class="ph${S.ph[u]?' on':''}" data-ph="${u}" ${S.ribbon[u]||S.itype[u]!=='mic'?'disabled':''} aria-pressed="${S.ph[u]}" aria-label="Phantom 48 V de ${esc(nm(s,u))}">48V</button>${pad}</div>`:pad}).join('')}</div>`).join('');
   const M=[['reset','RESET'],['power','POWER'],['in','IN'],['out','OUT'],['hp','H.P.'],['fp','F.P.']];
   $('master').innerHTML=M.map(([k,l])=>k==='reset'?`<button class="mb reset" data-m="reset">${l}</button>`:`<button class="mb${k==='fp'?' fp':''}${S.m[k]?' on':''}" data-m="${k}" aria-pressed="${S.m[k]}">${l}</button>`).join('');
-  $('chains').innerHTML=S.chains.length?S.chains.slice().sort((a,b)=>a.lane-b.lane).map(c=>`<div class="chain${c.id===sel?' sel':''}"><span class="dot" style="color:${tone(c.xlr,1)};background:${tone(c.xlr,1)}"></span><b>C${c.lane}</b><span class="route">${routeText(c)}</span>${['pre','eq','comp','out'].filter(s=>c[s]!=null).map(s=>`<button class="btn small" data-rm="${c.id}" data-st="${s}">Quitar ${SN[s]}</button>`).join('')}<button class="btn small${c.fx?' on':''}" data-fx="${c.id}" aria-pressed="${c.fx}">FX ${c.fx?'ON':'OFF'}</button><button class="btn small" data-del="${c.id}">Eliminar</button></div>`).join(''):'<p class="empty">Sin cadenas. Toca una entrada XLR del tablero para empezar.</p>';
+  const TECH=document.body.classList.contains('tech');const shown=TECH?S.chains:S.chains.filter(c=>c.id===sel);
+  $('chtitle').textContent=TECH?'Cadenas':'Cadena seleccionada';
+  $('chains').innerHTML=shown.length?shown.slice().sort((a,b)=>a.lane-b.lane).map(c=>`<div class="chain${c.id===sel?' sel':''}"><span class="dot" style="color:${tone(c.xlr,1)};background:${tone(c.xlr,1)}"></span><b>C${c.lane}</b><span class="route">${routeText(c)}</span>${['pre','eq','comp','out'].filter(s=>c[s]!=null).map(s=>`<button class="btn small" data-rm="${c.id}" data-st="${s}">Quitar ${SN[s]}</button>`).join('')}<button class="btn small${c.fx?' on':''}" data-fx="${c.id}" aria-pressed="${c.fx}">FX ${c.fx?'ON':'OFF'}</button><button class="btn small" data-del="${c.id}">Eliminar</button></div>`).join(''):(TECH||!S.chains.length?'<p class="empty">Sin cadenas. Toca una entrada XLR del tablero para empezar.</p>':'<p class="empty">Toca un botón encendido para ver y editar su cadena.</p>');
   $('log').innerHTML=logs.length?logs.map(l=>`<li><span class="t">${l.t}</span><span class="${l.c}">${esc(l.x)}</span></li>`).join(''):'<li>Sin comandos todavía.</li>';
   const n=S.chains.length,p=S.ph.filter(Boolean).length;
   $('sum').innerHTML=`<b>${n}</b> de 8 cadenas · <b>${p}</b> con 48 V`;
@@ -372,6 +377,9 @@ $('psel').onchange=e=>{const v=e.target.value,p=presets[v];if(!p)return;snap();b
   log('c',`CARGA preset "${p.name}"`);S=JSON.parse(JSON.stringify(p.state));fillMon();S.ph.forEach((x,i)=>{if(x)log('p',`48V XLR ${i+1} ON`)});
   say('ok',`Preset "${p.name}" cargado.`);render();renderCfg();$('psel').value=v};
 $('pdel').onclick=()=>{const i=$('psel').value;if(i==='')return say('warn','Elige primero un preset en la lista.');const n=presets[i].name;presets.splice(i,1);store.set('dbp-cols-presets-v1',presets);say('ok',`Preset "${n}" borrado.`);render()};
+const setTech=on=>{document.body.classList.toggle('tech',on);$('tech').textContent=on?'Modo técnico: ON':'Modo técnico';$('tech').setAttribute('aria-pressed',on);store.set('dpb-tech',on)};
+setTech(store.get('dpb-tech')===true);
+$('tech').onclick=()=>{setTech(!document.body.classList.contains('tech'));render()};
 render();renderCfg();
 $('fs').onclick=()=>{try{if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen().catch(()=>say('warn','Este navegador no permite pantalla completa aquí.'))}catch(e){say('warn','Este navegador no permite pantalla completa aquí.')}};
 document.addEventListener('fullscreenchange',()=>{$('fs').textContent=document.fullscreenElement?'Salir de pantalla completa':'Pantalla completa'});
