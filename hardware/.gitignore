@@ -1,0 +1,10 @@
+# KiCad: archivos locales y respaldos
+*.kicad_prl
+*-backups/
+_autosave-*
+*.lck
+fp-info-cache
+*.bak
+*-bak
+~*
+__pycache__/
