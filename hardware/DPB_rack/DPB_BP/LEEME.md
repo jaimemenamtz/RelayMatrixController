@@ -30,11 +30,11 @@ La **fila b es igual en todas las ranuras**: ±15 V, +3V3, GNDA, GNDD y el bus. 
 
 Tienen pinout Tascam analógico (canal: vivo / frío / tierra): 1: 24/12/25 · 2: 10/23/11 · 3: 21/9/22 · 4: 7/20/8 · 5: 18/6/19 · 6: 4/17/5 · 7: 15/3/16 · 8: 1/14/2. El pin 13 queda sin conectar y la carcasa va a GNDA.
 
-**Alimentación:** J10 es un jack de 24 VDC hacia la PSU, con un adaptador externo, para que no entre voltaje de línea al gabinete.
+**Alimentación:** J10 es una **bornera de tornillo** de 24 VDC (1 = +, 2 = −) en la cara trasera. Se cablea al **jack de panel** montado en el panel trasero del gabinete, con un adaptador externo, para que no entre voltaje de línea al gabinete.
 
 ## PCB (v0.1, acomodada sin rutear)
 - Mide **342 × 128.4 mm** (alto estándar de backplane 3U) y es de 4 capas, con In1 como plano GNDA.
-- Las 7 ranuras van a la izquierda con paso 6HP. Los 9 DB25 y el jack de 24 VDC van **por la cara trasera**, en dos columnas a la derecha.
+- Las 7 ranuras van a la izquierda con paso 6HP. Los 9 DB25 y la bornera de 24 VDC van **por la cara trasera**, en dos columnas a la derecha.
 - Para verla en 3D: Editor de PCB → Ver → Visor 3D (Alt+3).
 
 ## Pendiente

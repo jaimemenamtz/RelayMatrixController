@@ -80,7 +80,7 @@ text('DPB-BP backplane v0.1 - DPB Rack - DB25 por detras', 110, 118, 1.6)
 DB=['PRE OUT','EQ OUT','COMP OUT','A EQ IN','A COMP IN','A INTERFAZ','MIC IN','MIC A PRES','AUX OUT']
 for (x, y), nm in zip(pos, DB):
     text(nm, x, y + 9.5, 1.3, pcbnew.B_SilkS, True)
-text("24 VDC", 310, 116, 1.3, pcbnew.B_SilkS, True)
+text("24 VDC  1:+  2:-", 310, 114, 1.3, pcbnew.B_SilkS, True)
 
 def zone(layer, netname):
     z = pcbnew.ZONE(board); z.SetLayer(layer); z.SetNet(netmap[netname])

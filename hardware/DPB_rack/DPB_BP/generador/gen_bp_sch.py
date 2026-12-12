@@ -74,7 +74,7 @@ for i, (ref, name, f) in enumerate(DB):
         rt.conn(d, pg, *GA, stub=7.62)
     rt.conn(d, 13, 'nc'); rt.conn(d, 0, *GA, stub=7.62)
 
-pj = rt.symbol('Connector:Barrel_Jack', ['J10'], '24 VDC', 60, 430)
+pj = rt.symbol('Connector:Screw_Terminal_01x02', ['J10'], '24 VDC (a jack del panel trasero)', 60, 430)
 rt.conn(pj, 1, 'global_label', 'VIN', 'bidirectional'); rt.conn(pj, 2, 'global_label', 'VIN_GND', 'bidirectional')
 for i, net in enumerate(('power:+15V', 'power:-15V', 'power:+3V3', 'power:+48V', 'power:GNDA', 'power:GNDD')):
     px, py = 120 + 25 * i, 430
@@ -86,7 +86,7 @@ note = (f'(text "DPB-BP - backplane pasivo del DPB Rack (7 ranuras DIN 41612 C 3
         f'Fila b igual en todas las ranuras: +-15 V, +3V3, GNDA, GNDD y bus (SCLK, MOSI, MISO, OE_N, RESET_N);\\n'
         f'b29 = SEL_N propio de cada ranura, generado por la CPU en su fila a (a1..a7 = SEL1_N..SEL7_N).\\n'
         f'Fuentes SRC01-24 (pres, EQ, comps) en paralelo a MX-A, MX-B, MX-C y AUX. Salidas de cada MX a su DB25.\\n'
-        f'Phantom: +48 V solo entre PSU (a32/c32) y PH (a32/c32). Entrada 24 VDC a la PSU. GNDA y GNDD se unen en la PSU.\\n'
+        f'Phantom: +48 V solo entre PSU (a32/c32) y PH (a32/c32). Entrada 24 VDC por bornera J10 (cables al jack del panel trasero) hacia la PSU. GNDA y GNDD se unen en la PSU.\\n'
         f'DB25 con pinout Tascam analogico (8 canales balanceados por conector)." '
         f'(at 400 430 0) (effects (font (size 2.5 2.5)) (justify left bottom)) (uuid {U()}))')
 rt.write(f'{OUT}/{PROJ}.kicad_sch', ROOT, 'DPB-BP backplane (DPB Rack)', note, root=True, paper='A0')
