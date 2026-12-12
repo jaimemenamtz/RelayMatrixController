@@ -35,28 +35,28 @@ Es un gabinete Eurocard de 3U con un **backplane pasivo** atrás y **tarjetas de
 - **Backplane:** hembra **recta**, de agujeros pasados, alineada con las guías del gabinete.
 - **Formato propuesto:** tipo C, 3 filas × 32 (96 pines). Para tarjetas sencillas sirve la versión de medio tamaño.
 
-### Reparto de pines (propuesta; las filas son a/b/c y las posiciones 1–32)
-| Posición | a | b | c | Uso |
-|---|---|---|---|---|
-| 1–8 | IN n + | AGND | IN n − | 8 entradas balanceadas (n = posición) |
-| 9 | AGND | AGND | AGND | Blindaje entre grupos |
-| 10–17 | OUT n + | AGND | OUT n − | 8 salidas balanceadas (n = posición − 9) |
-| 18 | AGND | AGND | AGND | Blindaje |
-| 19 | +15 V | +15 V | +15 V | Audio |
-| 20 | AGND | AGND | AGND | Retorno de audio |
-| 21 | −15 V | −15 V | −15 V | Audio |
-| 22–23 | DGND | DGND | DGND | Tierra digital |
-| 24 | +5 V | +5 V | +5 V | Lógica / relés |
-| 25 | +3V3 | +3V3 | +3V3 | Lógica |
-| 26 | SCLK | MOSI | MISO | Bus SPI común |
-| 27 | SEL_N | OE_N | RESET_N | SEL_N distinto por ranura (cableado en el backplane); OE_N bajo = salidas activas |
-| 28 | DGND | DGND | DGND | Retorno del bus |
-| 29–30 | — | — | — | Reservados |
-| 31 | PGND | PGND | PGND | Retorno de phantom |
-| 32 | +48 V | PGND | +48 V | Phantom (lejos del audio de línea) |
+### Reparto de pines estándar del rack (v1, definido con la DPB-MX24 y el backplane DPB-BP)
+- **Fila b, igual en todas las ranuras:**
+
+| b | Señal | b | Señal |
+|---|---|---|---|
+| 1–12, 15, 18–20 | GNDA | 21–22 | +3V3 |
+| 13–14 | +15 V | 23–25, 32 | GNDD |
+| 16–17 | −15 V | 26 / 27 / 28 | SCLK / MOSI / MISO |
+| | | 29 | **SEL_N de la ranura** |
+| | | 30 / 31 | OE_N / RESET_N |
+
+- **Filas a y c** (a = vivo, c = frío), según el tipo de ranura:
+
+| Ranura | Uso de las filas a/c |
+|---|---|
+| Matriz (MX-A, MX-B, MX-C, AUX) | 1–24: fuentes SRC01–24 (en paralelo en todas las matrices) · 25–32: las 8 salidas de esa ranura |
+| CPU | a1–a7: SEL1_N…SEL7_N hacia cada ranura |
+| PSU | a/c 1–2: entrada 24 VDC · a/c 3–4: retorno · a/c 32: +48 V hacia PH |
+| PH | 1–8: micrófonos de entrada · 9–16: micrófonos hacia los pres · a/c 32: +48 V |
 
 - AGND y DGND van separados en todas las tarjetas y se unen en **un solo punto**, en la fuente.
-- Las tarjetas de matriz ignoran +48 V. Solo la de control analógico lo usa.
+- La DPB-MX8 v0.1 se diseñó con un reparto preliminar; para usarla en este backplane hay que actualizarla a este estándar.
 
 ## Direccionamiento: selección por ranura
 - **Bus común:** SCLK, MOSI y MISO pasan por todas las ranuras.
