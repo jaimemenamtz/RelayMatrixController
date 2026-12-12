@@ -67,7 +67,7 @@ DB = [('P1', 'PRE OUT (fuentes 1-8)', lambda n: f'SRC{n:02d}'), ('P2', 'EQ OUT (
       ('P7', 'MIC IN', lambda n: f'MICIN{n}'), ('P8', 'MIC A PRES', lambda n: f'MICPRE{n}'), ('P9', 'AUX OUT', lambda n: f'AUX{n}')]
 for i, (ref, name, f) in enumerate(DB):
     x, y = 40 + i * 92, 330
-    d = rt.symbol('Connector:DB25_Receptacle_MountingHoles', [ref], name, x, y)
+    d = rt.symbol('Connector:DB25_Receptacle_MountingHoles', [ref], name, x, y, fp='Connector_Dsub:DSUB-25_Female_Vertical_P2.77x2.84mm_MountingHoles')
     for n, (pp, pn, pg) in TASCAM.items():
         rt.conn(d, pp, 'global_label', f(n) + '_P', 'bidirectional')
         rt.conn(d, pn, 'global_label', f(n) + '_N', 'bidirectional')

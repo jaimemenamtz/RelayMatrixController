@@ -32,6 +32,11 @@ Tienen pinout Tascam analógico (canal: vivo / frío / tierra): 1: 24/12/25 · 2
 
 **Alimentación:** J10 es un jack de 24 VDC hacia la PSU, con un adaptador externo, para que no entre voltaje de línea al gabinete.
 
+## PCB (v0.1, acomodada sin rutear)
+- Mide **342 × 128.4 mm** (alto estándar de backplane 3U) y es de 4 capas, con In1 como plano GNDA.
+- Las 7 ranuras van a la izquierda con paso 6HP. Los 9 DB25 y el jack de 24 VDC van **por la cara trasera**, en dos columnas a la derecha.
+- Para verla en 3D: Editor de PCB → Ver → Visor 3D (Alt+3).
+
 ## Pendiente
-- **PCB:** tamaño aproximado de 240 × 128 mm, con 2 filas de DB25 por detrás.
-- **Cotas:** confirmarlas contra el gabinete que elijas, en particular el paso de ranura y la posición del backplane.
+- **Cotas:** confirmar el paso de ranura y la posición del backplane contra el gabinete que elijas.
+- **Ruteo:** hacerlo después de confirmar las cotas.
