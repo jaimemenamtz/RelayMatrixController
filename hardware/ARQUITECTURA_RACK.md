@@ -23,7 +23,7 @@ Es un gabinete Eurocard de 3U con un **backplane pasivo** atrás y **tarjetas de
 | Tarjeta | Función | Panel frontal |
 |---|---|---|
 | **Fuente** | ±15 V audio (con regulación lineal a ±12 V en cada tarjeta), +5 V / +3.3 V lógica, +48 V phantom. Arranque suave. | LED por voltaje, fusible |
-| **CPU** | ESP32-S3: Wi-Fi a la tablet, presets, maneja el bus. Genera la selección de cada ranura. | **Puerto de servicio** (USB-C o DB9 serie), LED de estado, botón MUTE general |
+| **CPU** | ESP32-S3 + **W5500** (Ethernet por SPI): control por red cableada o Wi-Fi, presets, página web de configuración, **actualización de firmware por red (OTA)**. Genera la selección de cada ranura. | **RJ45** con transformador integrado (uso diario y actualizaciones), **USB-C** (programación inicial, recuperación y consola serie), LED de estado, botón MUTE general |
 | **Matriz 8 × 8** | 8 ADG5207 + buffers OPA1642 + 74HC595 (la mini sin jacks). | LED por salida, tira de canales |
 | **Control analógico** | Phantom de 48 V por canal (PhotoMOS AQW214 + 6.81 kΩ 0.1 %), encendido de módulos con retardo anti-golpe (prepara la V3 con lunchbox propio). | LED de phantom por canal |
 | **Monitoreo (V2)** | Mezclas de audífonos y envío/retorno de efecto (necesita sumar señales). | Perillas o LEDs por mezcla |
