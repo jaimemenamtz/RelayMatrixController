@@ -1,4 +1,6 @@
-# DPB · Arquitectura del sistema en rack (propuesta v0)
+# DPB Rack · Arquitectura del sistema (propuesta v0)
+
+Nombres de las tarjetas: **DPB-MX8** (matriz 8×8), **DPB-BP** (backplane), **DPB-CPU**, **DPB-PSU** (fuente), **DPB-PH** (phantom y encendido de módulos).
 
 > Esta es la evolución de la DPB mini. Se diseña cuando las pruebas de la mini confirmen el sonido del mux (ADG5207 con buffer).
 
@@ -47,7 +49,7 @@ Es un gabinete Eurocard de 3U con un **backplane pasivo** atrás y **tarjetas de
 | 24 | +5 V | +5 V | +5 V | Lógica / relés |
 | 25 | +3V3 | +3V3 | +3V3 | Lógica |
 | 26 | SCLK | MOSI | MISO | Bus SPI común |
-| 27 | SEL | MUTE_N | RESET_N | SEL distinto por ranura (cableado en el backplane) |
+| 27 | SEL_N | OE_N | RESET_N | SEL_N distinto por ranura (cableado en el backplane); OE_N bajo = salidas activas |
 | 28 | DGND | DGND | DGND | Retorno del bus |
 | 29–30 | — | — | — | Reservados |
 | 31 | PGND | PGND | PGND | Retorno de phantom |
@@ -61,7 +63,8 @@ Es un gabinete Eurocard de 3U con un **backplane pasivo** atrás y **tarjetas de
 - **SEL por ranura:** el backplane cablea una línea **SEL distinta a cada ranura**, que viene de un decodificador 74HC138 en la CPU. Cada tarjeta solo acepta datos cuando su SEL está activo: SEL hace de latch de sus 74HC595.
 - **Identificación:** cada tarjeta tiene un 74HC165 con su **tipo y versión** fijos por puentes, y la CPU lo lee por MISO al arrancar. Así sabe qué hay en cada ranura.
 - **Ventajas:** una ranura vacía no afecta a nadie, las tarjetas son intercambiables sin configurar nada, y todo es lógica simple y reparable, sin microcontroladores en las tarjetas.
-- **Arranque y emergencia:** MUTE_N (OE de los 595 con pull-up) mantiene todo apagado durante el arranque y sirve de mute de emergencia desde el botón frontal.
+- **Arranque y emergencia:** OE_N (OE de los 595, con pull-up en cada tarjeta) mantiene todo apagado durante el arranque y sirve de mute de emergencia desde el botón frontal.
+- **Detalle de la primera tarjeta:** ver `DPB_MX8/LEEME.md` (protocolo SPI, byte de ID y verificación por MISO).
 
 ## Orden de desarrollo
 1. **DPB mini:** pruebas de sonido con el equipo real.
