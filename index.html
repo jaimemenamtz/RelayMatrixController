@@ -158,6 +158,21 @@ header.band{padding-bottom:0}
 .mixh{display:flex;justify-content:space-between;align-items:baseline}.mixh span{font-size:12px;color:var(--mut)}
 </style>
 <div class="scrim" id="scrim" hidden></div>
+<style>
+#cfm-scrim{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:40;animation:fade .15s ease-out}
+#cfm{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(440px,92vw);background:var(--bg);border:1px solid var(--ln);border-radius:16px;box-shadow:0 24px 64px rgba(0,0,0,.55);padding:22px 22px 18px;z-index:41;animation:pop .18s ease-out}
+#cfm[hidden],#cfm-scrim[hidden]{display:none}
+#cfm h2{font-size:19px;margin:0 0 8px}#cfm p{margin:0;color:var(--mut)}#cfm p b{color:var(--ink)}
+#cfm .acts{display:flex;gap:10px;justify-content:flex-end;margin-top:20px;flex-wrap:wrap}
+#cfm .acts .btn{min-width:120px}
+#cfm .ok{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:600}
+#cfm .ok.danger{background:var(--ph);border-color:var(--ph);color:#fff}
+</style>
+<div id="cfm-scrim" hidden></div>
+<div id="cfm" role="alertdialog" aria-modal="true" aria-labelledby="cfm-t" aria-describedby="cfm-b" hidden>
+  <h2 id="cfm-t"></h2><p id="cfm-b"></p>
+  <div class="acts"><button class="btn" id="cfm-no">Cancelar</button><button class="btn ok" id="cfm-ok">Aceptar</button></div>
+</div>
 <div class="drawer wide" id="dr-mon" role="dialog" aria-label="Monitoreo" hidden>
   <div class="dhead"><h2>Monitoreo H.P.</h2><button class="btn" data-close>Cerrar</button></div>
   <div class="mon" id="mon"></div>
@@ -367,9 +382,13 @@ function master(k){snap();S.m[k]=!S.m[k];const on=S.m[k];
   log(k==='fp'?'p':'c',`${k.toUpperCase()} ${on?'ON':'OFF'}`);
   say(on?'ok':'warn',`${T[k]}: ${on?'encendido':'apagado'}.${k==='out'&&!on?' Las cadenas siguen armadas pero no llegan a la interfaz.':''}`);render();}
 
+let cfmFn=null;
+function confirmBox(title,body,ok,danger,fn){cfmFn=fn;$('cfm-t').textContent=title;$('cfm-b').innerHTML=body;
+  const b=$('cfm-ok');b.textContent=ok;b.classList.toggle('danger',!!danger);$('cfm').hidden=false;$('cfm-scrim').hidden=false;setTimeout(()=>$('cfm-no').focus(),0)}
+function closeCfm(run){const f=cfmFn;cfmFn=null;$('cfm').hidden=true;$('cfm-scrim').hidden=true;if(run&&f)f()}
 function askReset(){if(!S.chains.length&&!S.ph.some(Boolean))return say('ok','No hay nada que desconectar.');
-  pend=null;sayHTML('block',`¿Desconectar <b>todas</b> las cadenas (${S.chains.length}) y apagar el phantom?<br><button class="go" data-resetok="1">Sí, desconectar todo</button><button data-cancel="1">Cancelar</button>`);
-  const b=document.querySelector('[data-resetok]');if(b)b.focus();}
+  pend=null;const n=S.chains.length,p=S.ph.filter(Boolean).length;
+  confirmBox('¿Hacer RESET?',`Se desconectan <b>${n} ${n===1?'cadena':'cadenas'}</b>${p?` y se apaga el phantom en <b>${p} ${p===1?'entrada':'entradas'}</b>`:''}. Puedes recuperarlo con Deshacer.`,'Sí, desconectar todo',true,resetAll);}
 function resetAll(){snap();S.ph.forEach((p,i)=>{if(p)log('p',`48V XLR ${i+1} OFF`)});if(S.ph.some(Boolean))log('w','espera 1.5 s (descarga)');
   S.ph=S.ph.map(()=>false);S.chains.forEach(c=>log('c',`C${c.lane} todo OFF, bypass ON`));S.chains=[];build=null;sel=null;
   say('ok','Todo desconectado y phantom apagado. Usa Deshacer si fue por error.');render();}
@@ -470,7 +489,6 @@ document.addEventListener('click',e=>{
     return j===0?startChain(u):pick(j,u)}
   const h=e.target.closest('[data-ph]');if(h)return togglePh(+h.dataset.ph);
   const m=e.target.closest('[data-m]');if(m)return m.dataset.m==='reset'?askReset():master(m.dataset.m);
-  if(e.target.closest('[data-resetok]'))return resetAll();
   const r=e.target.closest('[data-rm]');if(r)return removeStage(r.dataset.rm,r.dataset.st);
   const f=e.target.closest('[data-fx]');if(f)return toggleFx(f.dataset.fx);
   const d=e.target.closest('[data-del]');if(d)return delChain(d.dataset.del);
@@ -479,8 +497,8 @@ document.addEventListener('click',e=>{
   if(e.target.closest('[data-selo]')){const b=pend&&byId(pend.b);pend=null;sel=b?b.id:null;say('ok',b?`Cadena C${b.lane} seleccionada.`:'');return render()}
   if(e.target.closest('[data-cancel]')){pend=null;say('ok','Sin cambios.');return}
   const pl=e.target.closest('[data-pload]');if(pl)return loadPreset(+pl.dataset.pload);
-  const po=e.target.closest('[data-pover]');if(po)return savePreset(presets[+po.dataset.pover].name);
-  const pd=e.target.closest('[data-pdel]');if(pd){const i=+pd.dataset.pdel,n=presets[i].name;presets.splice(i,1);store.set('dpb-presets-v2',presets);say('ok',`Preset "${n}" borrado.`);return render()}
+  const po=e.target.closest('[data-pover]');if(po)return askSave(presets[+po.dataset.pover].name);
+  const pd=e.target.closest('[data-pdel]');if(pd){const i=+pd.dataset.pdel,n=presets[i].name;return confirmBox('¿Borrar preset?',`Se borra <b>${esc(n)}</b>. Esto no se puede deshacer.`,'Borrar',true,()=>{const k=presets.findIndex(p=>p.name===n);if(k>=0)presets.splice(k,1);store.set('dpb-presets-v2',presets);say('ok',`Preset "${n}" borrado.`);render()})}
   const ct=e.target.closest('[data-ctab]');if(ct){cfgTab=ct.dataset.ctab;return renderCfg()}
   const rs=e.target.closest('[data-rmslot]');if(rs)return rmSlot(rs.dataset.rmslot,+rs.dataset.u);
   const as=e.target.closest('[data-addslot]');if(as)return addSlot(as.dataset.addslot);
@@ -489,7 +507,7 @@ document.addEventListener('click',e=>{
   const mc=e.target.closest('[data-mxc]');if(mc)return mixCh(+mc.dataset.mx,+mc.dataset.mxc);
   const mf=e.target.closest('[data-mxf]');if(mf)return mixFx(+mf.dataset.mxf);
 });
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&anyDr())return closeDr();if(e.key==='Escape'&&build){finishBuild(byId(build.id));say('ok','Cadena terminada; las etapas sin módulo quedan en bypass.');render()}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('cfm').hidden)return closeCfm(false);if(e.key==='Escape'&&anyDr())return closeDr();if(e.key==='Escape'&&build){finishBuild(byId(build.id));say('ok','Cadena terminada; las etapas sin módulo quedan en bypass.');render()}});
 document.addEventListener('input',e=>{const t=e.target;if(t.dataset.mv){t.nextElementSibling.value=t.value}});
 document.addEventListener('change',e=>{const t=e.target;
   if(t.dataset.mv){snap();const i=+t.dataset.mv,k=t.dataset.mk;S.hp[i][k]=+t.value;log('c',`HP M${i+1} VOL ${k==='dry'?'seco':'efecto'} ${t.value}`);save();return}
@@ -511,7 +529,11 @@ function loadPreset(i){const p=presets[i];if(!p)return;snap();build=null;sel=nul
   Object.assign(S,r);fillMon();S.ph=(S.ph||Array(8).fill(false)).map((x,k)=>x&&S.itype[k]==='mic'&&!S.ribbon[k]);
   S.ph.forEach((x,k)=>{if(x)log('p',`48V XLR ${k+1} ON`)});
   say(skipped?'warn':'ok',`Preset "${p.name}" cargado.${skipped?` ${skipped} cadena(s) no se cargaron porque usan módulos que quitaste del rack.`:''}`);closeDr();render()}
-$('psave').onclick=()=>{savePreset($('pname').value);$('pname').value=''};
+function askSave(name){name=(name||'').trim()||('Sesión '+(presets.length+1));const ex=presets.some(p=>p.name===name),n=S.chains.length;
+  confirmBox(ex?'¿Sobrescribir preset?':'¿Guardar preset?',ex?`Ya existe <b>${esc(name)}</b>. Se reemplaza con la configuración actual (${n} ${n===1?'cadena':'cadenas'}).`:`Se guarda <b>${esc(name)}</b> con la configuración actual (${n} ${n===1?'cadena':'cadenas'}).`,ex?'Sobrescribir':'Guardar',ex,()=>{savePreset(name);$('pname').value=''})}
+$('psave').onclick=()=>askSave($('pname').value);
+$('pname').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();askSave($('pname').value)}};
+$('cfm-ok').onclick=()=>closeCfm(true);$('cfm-no').onclick=()=>closeCfm(false);$('cfm-scrim').onclick=()=>closeCfm(false);
 const setTech=on=>{document.body.classList.toggle('tech',on);$('tech').textContent=on?'Modo técnico: ON':'Modo técnico';$('tech').setAttribute('aria-pressed',on);store.set('dpb-tech',on)};
 setTech(store.get('dpb-tech')===true);
 $('tech').onclick=()=>{setTech(!document.body.classList.contains('tech'));render()};
