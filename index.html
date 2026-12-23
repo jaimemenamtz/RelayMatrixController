@@ -367,6 +367,9 @@ function master(k){snap();S.m[k]=!S.m[k];const on=S.m[k];
   log(k==='fp'?'p':'c',`${k.toUpperCase()} ${on?'ON':'OFF'}`);
   say(on?'ok':'warn',`${T[k]}: ${on?'encendido':'apagado'}.${k==='out'&&!on?' Las cadenas siguen armadas pero no llegan a la interfaz.':''}`);render();}
 
+function askReset(){if(!S.chains.length&&!S.ph.some(Boolean))return say('ok','No hay nada que desconectar.');
+  pend=null;sayHTML('block',`¿Desconectar <b>todas</b> las cadenas (${S.chains.length}) y apagar el phantom?<br><button class="go" data-resetok="1">Sí, desconectar todo</button><button data-cancel="1">Cancelar</button>`);
+  const b=document.querySelector('[data-resetok]');if(b)b.focus();}
 function resetAll(){snap();S.ph.forEach((p,i)=>{if(p)log('p',`48V XLR ${i+1} OFF`)});if(S.ph.some(Boolean))log('w','espera 1.5 s (descarga)');
   S.ph=S.ph.map(()=>false);S.chains.forEach(c=>log('c',`C${c.lane} todo OFF, bypass ON`));S.chains=[];build=null;sel=null;
   say('ok','Todo desconectado y phantom apagado. Usa Deshacer si fue por error.');render();}
@@ -466,7 +469,8 @@ document.addEventListener('click',e=>{
     lastTap={k,t,owned:!!owner(ST[j],u)};
     return j===0?startChain(u):pick(j,u)}
   const h=e.target.closest('[data-ph]');if(h)return togglePh(+h.dataset.ph);
-  const m=e.target.closest('[data-m]');if(m)return m.dataset.m==='reset'?resetAll():master(m.dataset.m);
+  const m=e.target.closest('[data-m]');if(m)return m.dataset.m==='reset'?askReset():master(m.dataset.m);
+  if(e.target.closest('[data-resetok]'))return resetAll();
   const r=e.target.closest('[data-rm]');if(r)return removeStage(r.dataset.rm,r.dataset.st);
   const f=e.target.closest('[data-fx]');if(f)return toggleFx(f.dataset.fx);
   const d=e.target.closest('[data-del]');if(d)return delChain(d.dataset.del);
