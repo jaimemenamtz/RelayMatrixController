@@ -127,6 +127,7 @@ header.band{padding-bottom:0}
 .mb{min-width:84px;height:48px;border-radius:9px;cursor:pointer;font-size:13px;font-weight:600;color:var(--mut);border:1px solid light-dark(#aab0ab,#0b0d0e);background:linear-gradient(165deg,light-dark(#f4f6f4,#2c3134),light-dark(#d3d8d4,#16191b));box-shadow:inset 0 1px 0 light-dark(#fff,rgba(255,255,255,.09)),inset 0 -3px 5px rgba(0,0,0,.28),0 2px 3px rgba(0,0,0,.4)}
 .mb.on{--g:var(--ok);color:#101214;background:radial-gradient(circle at 50% 40%,color-mix(in srgb,var(--g) 25%,white) 0,var(--g) 52%,color-mix(in srgb,var(--g) 55%,black) 100%);box-shadow:0 0 14px color-mix(in srgb,var(--g) 60%,transparent),inset 0 1px 0 rgba(255,255,255,.55)}
 .mb.fp.on{--g:var(--ph);color:#fff}
+.mb.pw{min-width:0;display:inline-flex;align-items:center;gap:8px;padding:0 16px;height:44px}.mb.pw svg{width:20px;height:20px}
 .mb.reset{color:light-dark(#a3271a,#ff8a76)}
 </style>
 <section class="band" style="padding-top:18px">
@@ -174,7 +175,7 @@ header.band{padding-bottom:0}
   <div class="acts"><button class="btn" id="cfm-no">Cancelar</button><button class="btn ok" id="cfm-ok">Aceptar</button></div>
 </div>
 <div class="drawer wide" id="dr-mon" role="dialog" aria-label="Monitoreo" hidden>
-  <div class="dhead"><h2 id="mon-t" style="display:flex;align-items:center;gap:10px"></h2><button class="btn" data-close>Cerrar</button></div>
+  <div class="dhead"><h2 id="mon-t" style="display:flex;align-items:center;gap:10px;margin:0 auto 0 0"></h2><button class="mb pw" id="mon-pw" data-m="hp"></button><button class="btn" data-close>Cerrar</button></div>
   <div class="mon" id="mon"></div>
 </div>
 
@@ -395,11 +396,13 @@ function resetAll(){snap();S.ph.forEach((p,i)=>{if(p)log('p',`48V XLR ${i+1} OFF
   say('ok','Todo desconectado y phantom apagado. Usa Deshacer si fue por error.');render();}
 
 function renderMon(){
+  {const b=$('mon-pw'),on=S.m.hp&&S.m.power;b.className='mb pw'+(on?' on':'');b.disabled=!S.m.power;b.setAttribute('aria-pressed',on);
+   b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v8" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" fill="none"/><path d="M6.6 6.6a7.5 7.5 0 1 0 10.8 0" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" fill="none"/></svg>'+(on?'Encendido':'Apagado');}
   $('mon-t').innerHTML=HPI.replace('display:block;margin:auto','')+'Monitoreo de audífonos';
   const off=!S.m.hp||!S.m.power;
   const chip=(x,on,attr)=>{const c=owner('xlr',x);return`<button class="chip${on&&c?' on':''}" style="--g:${tone(x,1)}" ${attr} ${c?'':'disabled'} aria-pressed="${!!(on&&c)}" aria-label="${esc(nm('xlr',x))}">${x+1}</button>`};
   const sending=S.chains.some(c=>c.fx);
-  $('mon').innerHTML=`<div class="monhead"><span>${off?(S.m.power?'Monitoreo apagado. <button class="btn" data-m="hp" style="margin-left:8px;display:inline-flex;align-items:center;gap:8px;vertical-align:middle">'+HPI.replace('display:block;margin:auto','')+' Encender</button>':'El sistema está apagado (POWER).'):'El efecto solo llega a los audífonos, nunca a la grabación. Los números son las entradas XLR con cadena.'}</span></div>
+  $('mon').innerHTML=`<div class="monhead"><span>${off?(S.m.power?'Monitoreo apagado. Usa el botón de encendido de arriba.':'El sistema está apagado (POWER).'):'El efecto solo llega a los audífonos, nunca a la grabación. Los números son las entradas XLR con cadena.'}</span></div>
   <div class="mongrid${off?' off':''}">
     <div class="fxcard"><div class="fxpad${sending&&!off?' on':''}"><span>EFECTO</span><b>${esc(S.fx.name)}</b></div>
       <div class="seg"><button data-fxt="pedal" class="${S.fx.type==='pedal'?'on':''}" aria-pressed="${S.fx.type==='pedal'}">Pedal</button><button data-fxt="rack" class="${S.fx.type==='rack'?'on':''}" aria-pressed="${S.fx.type==='rack'}">Rack</button></div>
