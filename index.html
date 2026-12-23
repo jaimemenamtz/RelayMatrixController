@@ -174,7 +174,7 @@ header.band{padding-bottom:0}
   <div class="acts"><button class="btn" id="cfm-no">Cancelar</button><button class="btn ok" id="cfm-ok">Aceptar</button></div>
 </div>
 <div class="drawer wide" id="dr-mon" role="dialog" aria-label="Monitoreo" hidden>
-  <div class="dhead"><h2>Monitoreo H.P.</h2><button class="btn" data-close>Cerrar</button></div>
+  <div class="dhead"><h2 id="mon-t" style="display:flex;align-items:center;gap:10px"></h2><button class="btn" data-close>Cerrar</button></div>
   <div class="mon" id="mon"></div>
 </div>
 
@@ -241,6 +241,7 @@ const SN={xlr:'XLR',pre:'PRE',eq:'EQ',comp:'COMP',out:'SALIDA'};
 const SS={xlr:'Entradas',pre:'Preamps',eq:'Ecualizadores',comp:'Compresores',out:'Interfaz'};
 const DEF={xlr:'Mic',pre:'Pre',eq:'EQ',comp:'Comp',out:'Int'};
 const HUES=[150,192,262,325,26,50,215,95];
+const HPI='<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" style="display:block;margin:auto"><path d="M4 14v-2a8 8 0 0 1 16 0v2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><rect x="2.5" y="13" width="5" height="7.5" rx="1.8" fill="currentColor"/><rect x="16.5" y="13" width="5" height="7.5" rx="1.8" fill="currentColor"/></svg>';
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const XLR='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="10.5" y="1.4" width="3" height="3" rx="1" fill="currentColor"/><circle cx="7.6" cy="10.4" r="1.7" fill="currentColor"/><circle cx="16.4" cy="10.4" r="1.7" fill="currentColor"/><circle cx="12" cy="16.6" r="1.7" fill="currentColor"/></svg>';
 const JACK='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="12" r="5.5" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="12" r="2" fill="currentColor"/></svg>';
@@ -361,7 +362,7 @@ function delChain(id){const c=byId(id);if(!c)return;snap();
   say('ok','Cadena eliminada.');render();}
 
 function toggleFx(id){const c=byId(id);if(!c)return;
-  if(!S.m.hp)return say('block','Activa H.P. (módulo de monitoreo) para mandar cadenas al efecto.');
+  if(!S.m.hp)return say('block','Activa el monitoreo de audífonos para mandar cadenas al efecto.');
   snap();c.fx=!c.fx;log('c',`FX C${c.lane} ${c.fx?'ON':'OFF'} (envío a efectos, solo audífonos)`);
   say('ok',c.fx?`Cadena C${c.lane} enviada al efecto. El retorno va solo a audífonos.`:`Envío a efecto apagado en C${c.lane}.`);render();}
 
@@ -375,7 +376,7 @@ function togglePh(x){
   say(S.ph[x]?'warn':'ok',S.ph[x]?`Phantom encendido en ${nm('xlr',x)}.`:`Phantom apagado en ${nm('xlr',x)}.`);render();}
 
 function master(k){snap();S.m[k]=!S.m[k];const on=S.m[k];
-  const T={power:'Sistema',in:'Entradas (matriz XLR)',out:'Salidas a la interfaz',hp:'Módulo de monitoreo H.P.',fp:'Phantom general F.P.'};
+  const T={power:'Sistema',in:'Entradas (matriz XLR)',out:'Salidas a la interfaz',hp:'Monitoreo de audífonos',fp:'Phantom general F.P.'};
   if(k==='fp'&&!on){S.ph.forEach((p,i)=>{if(p){S.ph[i]=false;log('p',`48V XLR ${i+1} OFF`)}})}
   if(k==='hp'&&!on)S.chains.forEach(c=>{if(c.fx){c.fx=false;log('c',`FX C${c.lane} OFF`)}});
   if(k==='power'&&!on){S.ph.forEach((p,i)=>{if(p)log('p',`48V XLR ${i+1} OFF`)});S.ph=S.ph.map(()=>false);build=null}
@@ -394,10 +395,11 @@ function resetAll(){snap();S.ph.forEach((p,i)=>{if(p)log('p',`48V XLR ${i+1} OFF
   say('ok','Todo desconectado y phantom apagado. Usa Deshacer si fue por error.');render();}
 
 function renderMon(){
+  $('mon-t').innerHTML=HPI.replace('display:block;margin:auto','')+'Monitoreo de audífonos';
   const off=!S.m.hp||!S.m.power;
   const chip=(x,on,attr)=>{const c=owner('xlr',x);return`<button class="chip${on&&c?' on':''}" style="--g:${tone(x,1)}" ${attr} ${c?'':'disabled'} aria-pressed="${!!(on&&c)}" aria-label="${esc(nm('xlr',x))}">${x+1}</button>`};
   const sending=S.chains.some(c=>c.fx);
-  $('mon').innerHTML=`<div class="monhead"><span>${off?(S.m.power?'Monitoreo apagado. <button class="btn" data-m="hp" style="margin-left:8px">Encender H.P.</button>':'El sistema está apagado (POWER).'):'El efecto solo llega a los audífonos, nunca a la grabación. Los números son las entradas XLR con cadena.'}</span></div>
+  $('mon').innerHTML=`<div class="monhead"><span>${off?(S.m.power?'Monitoreo apagado. <button class="btn" data-m="hp" style="margin-left:8px;display:inline-flex;align-items:center;gap:8px;vertical-align:middle">'+HPI.replace('display:block;margin:auto','')+' Encender</button>':'El sistema está apagado (POWER).'):'El efecto solo llega a los audífonos, nunca a la grabación. Los números son las entradas XLR con cadena.'}</span></div>
   <div class="mongrid${off?' off':''}">
     <div class="fxcard"><div class="fxpad${sending&&!off?' on':''}"><span>EFECTO</span><b>${esc(S.fx.name)}</b></div>
       <div class="seg"><button data-fxt="pedal" class="${S.fx.type==='pedal'?'on':''}" aria-pressed="${S.fx.type==='pedal'}">Pedal</button><button data-fxt="rack" class="${S.fx.type==='rack'?'on':''}" aria-pressed="${S.fx.type==='rack'}">Rack</button></div>
@@ -427,8 +429,7 @@ function render(){
     const pad=`<button class="${cls}"${st} data-s="${j}" data-u="${u}" data-wk="${s+u}" data-cd="${cd}" id="p-${s}-${u}" aria-pressed="${on}" aria-label="${esc(nm(s,u))}${s==='xlr'?', '+IT[S.itype[u]]:''}">${s==='xlr'?(S.itype[u]==='mic'?XLR:JACK)+`<span class="ty">${ITS[S.itype[u]]}</span>`:''}<span class="lb">${esc(nm(s,u))}</span></button>`;
     return s==='xlr'?`<div class="xrow"><button class="ph${S.ph[u]?' on':''}" data-ph="${u}" ${S.ribbon[u]||S.itype[u]!=='mic'?'disabled':''} aria-pressed="${S.ph[u]}" aria-label="Phantom 48 V de ${esc(nm(s,u))}">48V</button>${pad}</div>`:pad}).join('')}</div>`).join('');
   const M=[['reset','RESET'],['power','POWER'],['in','IN'],['out','OUT'],['hp','H.P.'],['fp','F.P.']];
-  const HPI='<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" style="display:block;margin:auto"><path d="M4 14v-2a8 8 0 0 1 16 0v2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><rect x="2.5" y="13" width="5" height="7.5" rx="1.8" fill="currentColor"/><rect x="16.5" y="13" width="5" height="7.5" rx="1.8" fill="currentColor"/></svg>';
-  $('master').innerHTML=M.map(([k,l])=>k==='reset'?`<button class="mb reset" data-m="reset">${l}</button>`:`<button class="mb${k==='fp'?' fp':''}${S.m[k]?' on':''}" data-m="${k}" aria-pressed="${S.m[k]}"${k==='hp'?' aria-label="Monitoreo de audífonos (H.P.)" title="Monitoreo de audífonos"':''}>${k==='hp'?HPI:l}</button>`).join('');
+    $('master').innerHTML=M.map(([k,l])=>k==='reset'?`<button class="mb reset" data-m="reset">${l}</button>`:`<button class="mb${k==='fp'?' fp':''}${S.m[k]?' on':''}" data-m="${k}" aria-pressed="${S.m[k]}"${k==='hp'?' aria-label="Monitoreo de audífonos (H.P.)" title="Monitoreo de audífonos"':''}>${k==='hp'?HPI:l}</button>`).join('');
   const TECH=document.body.classList.contains('tech');const shown=TECH?S.chains:S.chains.filter(c=>c.id===sel);
   $('chtitle').textContent=TECH?'Cadenas':'Cadena seleccionada';
   $('chains').innerHTML=shown.length?shown.slice().sort((a,b)=>a.lane-b.lane).map(c=>`<div class="chain${c.id===sel?' sel':''}"><span class="dot" style="color:${tone(c.xlr,1)};background:${tone(c.xlr,1)}"></span><b>C${c.lane}</b><span class="route">${routeText(c)}</span>${['pre','eq','comp','out'].filter(s=>c[s]!=null).map(s=>`<button class="btn small" data-rm="${c.id}" data-st="${s}">Quitar ${SN[s]}</button>`).join('')}<button class="btn small${c.order==='ce'?' on':''}" data-ord="${c.id}">Orden: ${c.order==='ce'?'COMP → EQ':'EQ → COMP'}</button><button class="btn small${c.fx?' on':''}" data-fx="${c.id}" aria-pressed="${c.fx}">FX ${c.fx?'ON':'OFF'}</button><button class="btn small" data-del="${c.id}">Eliminar</button></div>`).join(''):(TECH||!S.chains.length?'<p class="empty">Sin cadenas. Toca una entrada XLR del tablero para empezar.</p>':'<p class="empty">Toca un botón encendido para ver y editar su cadena.</p>');
