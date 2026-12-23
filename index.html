@@ -263,7 +263,7 @@ const say=(c,t)=>{const m=$('msg');m.className=c;m.textContent=t};
 const now=()=>{const d=new Date();return[d.getHours(),d.getMinutes(),d.getSeconds()].map(n=>String(n).padStart(2,'0')).join(':')};
 const log=(c,t)=>{logs.unshift({t:now(),c,x:t});if(logs.length>80)logs.pop()};
 const nm=(s,u)=>S.names[s][u];
-const NCH=8,hue=i=>Math.round(i*240/(NCH-1));
+const CH_HUES=[0,28,54,120,182,222,272,318],NCH=8,hue=i=>CH_HUES[i%8];
 const tone=(c,k)=>`hsl(${hue(c)} 88% ${46+k*5}%)`;
 const owner=(s,u)=>S.chains.find(c=>c[s]===u);
 const byId=id=>S.chains.find(c=>c.id===id);
