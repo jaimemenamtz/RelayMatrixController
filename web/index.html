@@ -78,6 +78,9 @@ header.band{padding-bottom:0}
 .tools input{width:170px}.tools select{max-width:200px}
 .sum{margin-left:auto;color:var(--mut);font-size:15px}.sum b{color:var(--ink)}
 #msg{margin-top:14px;padding:10px 14px;border-radius:8px;border:1px solid var(--ln);background:var(--pan);min-height:46px}
+#msg button{margin:6px 8px 0 0;min-height:36px;padding:0 12px;border:1px solid var(--ln);border-radius:8px;background:var(--bg);cursor:pointer;font-size:14px}#msg button.go{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#chainbar:empty{display:none}#chainbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin-top:8px;padding:8px 12px;border:1px solid var(--ln);border-radius:10px;background:var(--pan)}#chainbar .route{flex:1 1 220px;font-size:14px}#chainbar .btn{min-height:38px;padding:0 12px;font-size:14px}#chainbar .btn.on{border-color:var(--ok);color:var(--ok)}
+.plist{display:grid;gap:8px}.prow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 12px;border:1px solid var(--ln);border-radius:10px;background:var(--pan)}.prow b{flex:1 1 160px}.prow small{color:var(--mut);flex-basis:100%;font-size:13px}.prow .btn{min-height:38px;padding:0 12px;font-size:14px}
 #msg.warn{border-color:var(--wr)}#msg.block{border-color:var(--ph)}#msg.ok{border-color:var(--ok)}
 </style>
 <header class="band top">
@@ -85,12 +88,14 @@ header.band{padding-bottom:0}
     <h1>Patchbay DPB</h1>
     <span class="sum" id="sum"></span>
     <button class="btn" id="undo">Deshacer</button>
+    <button class="btn" data-open="dr-pre">Presets</button>
     <button class="btn" data-open="dr-mon">Monitoreo</button>
     <button class="btn" data-open="dr-cfg">Ajustes</button>
     <button class="btn" id="fs">Pantalla completa</button>
   </div>
   <p class="sub techonly">Toca una entrada XLR para empezar una cadena: toma su color y parpadean los módulos libres de las etapas siguientes. Si brincas una etapa, esa etapa queda en bypass. La cadena termina al elegir una salida de la interfaz.</p>
   <div id="msg" role="status">Listo. Toca una entrada XLR para empezar.</div>
+  <div id="chainbar"></div>
 </header>
 
 <style>
@@ -195,17 +200,16 @@ header.band{padding-bottom:0}
 .cfg label{font-size:13px;display:flex;align-items:center;gap:4px;min-height:44px;color:var(--mut)}
 details summary{cursor:pointer;font-weight:600;font-size:20px;min-height:44px;display:flex;align-items:center}
 </style>
+<div class="drawer" id="dr-pre" role="dialog" aria-label="Presets" hidden>
+  <div class="dhead"><h2>Presets de ruteo</h2><button class="btn" data-close>Cerrar</button></div>
+  <p class="note">Un preset guarda las cadenas (módulos, orden y salidas), el phantom y el monitoreo. No toca los Ajustes: nombres, slots y retardos se quedan como están.</p>
+  <div class="tools"><input id="pname" type="text" placeholder="Nombre del preset" aria-label="Nombre del preset"><button class="btn" id="psave">Guardar configuración actual</button></div>
+  <h3>Guardados</h3>
+  <div class="plist" id="plist"></div>
+</div>
 <div class="drawer wide" id="dr-cfg" role="dialog" aria-label="Ajustes" hidden>
   <div class="dhead"><h2>Ajustes</h2><button class="btn" data-close>Cerrar</button></div>
   <div class="cfgtop"><div>
-  <h3>Presets</h3>
-  <div class="tools">
-    <select id="psel" aria-label="Cargar preset"><option value="">Presets…</option></select>
-    <input id="pname" type="text" placeholder="Nombre del preset" aria-label="Nombre del preset">
-    <button class="btn" id="psave">Guardar</button>
-    <button class="btn" id="pdel">Borrar</button>
-  </div>
-  </div><div>
   <h3>Vista</h3>
   <div class="tools"><button class="btn" id="tech" aria-pressed="false">Modo técnico</button></div>
   <p class="note">El modo técnico muestra la bitácora de comandos al hardware y los textos de ayuda.</p>
@@ -231,7 +235,11 @@ const fresh=()=>{const n={};for(const s of ST)n[s]=Array.from({length:8},(_,i)=>
 const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 let S=store.get('dbp-cols-v1')||fresh();S.itype=S.itype||Array(8).fill('mic');
 const fillMon=()=>{S.inst=S.inst||Object.fromEntries(ST.map(k=>[k,Array(8).fill(true)]));S.fx=S.fx||{name:'Efecto',type:'rack'};S.hp=S.hp||[0,1,2,3].map(i=>({name:`Mezcla ${i+1}`,ch:[],fx:false,dry:70,wet:40}))};fillMon();
-let presets=store.get('dbp-cols-presets-v1')||[];
+const ROUTE_KEYS=['chains','ph','hp','fx','seq'];
+const routeOf=st=>JSON.parse(JSON.stringify(Object.fromEntries(ROUTE_KEYS.filter(k=>st[k]!==undefined).map(k=>[k,st[k]]))));
+let presets=store.get('dpb-presets-v2');
+if(!presets){presets=(store.get('dbp-cols-presets-v1')||[]).map(p=>({name:p.name,t:Date.now(),route:routeOf(p.state||{})}));store.set('dpb-presets-v2',presets)}
+let pend=null;
 let build=null,sel=null,lastTap={},cfgTab='xlr';const warming=new Map();const hist=[],logs=[];
 const $=id=>document.getElementById(id);
 const save=()=>store.set('dbp-cols-v1',S);
@@ -246,7 +254,8 @@ const owner=(s,u)=>S.chains.find(c=>c[s]===u);
 const byId=id=>S.chains.find(c=>c.id===id);
 const freeLane=()=>{for(let i=1;i<=8;i++)if(!S.chains.some(c=>c.lane===i))return i;return 0};
 const freeCol=()=>{const u=new Set(S.chains.map(c=>c.col));let i=0;while(u.has(i))i++;return i};
-const routeText=c=>ST.map(s=>c[s]==null?(s==='out'?'<i>sin salida</i>':s==='xlr'?'':`<i>${SN[s]} bypass</i>`):esc(nm(s,c[s]))).filter(Boolean).join(' → ');
+const ORD=c=>c.order==='ce'?['xlr','pre','comp','eq','out']:ST;
+const routeText=c=>ORD(c).map(s=>c[s]==null?(s==='out'?'<i>sin salida</i>':s==='xlr'?'':`<i>${SN[s]} bypass</i>`):esc(nm(s,c[s]))).filter(Boolean).join(' → ');
 
 function phSafe(x,fn){
   const on=S.ph[x];if(on){log('p',`48V XLR ${x+1} OFF`);log('w','espera 1.5 s (descarga)')}
@@ -292,8 +301,38 @@ function pick(j,u){
       else say('ok',`${nm(s,u)} asignado. Sigue con la siguiente etapa o elige una salida.`);
       return render();}
   }
-  if(o){build=null;sel=sel===o.id?null:o.id;say('ok',sel?'Cadena seleccionada. Doble toque en un módulo lo quita (queda en bypass); doble toque en el XLR elimina la cadena.':'Selección quitada.');return render()}
+  const cs=sel&&byId(sel);
+  if(cs&&j>0&&S.m.power){
+    if(o&&o.id===cs.id){sel=null;pend=null;say('ok','Selección quitada.');return render()}
+    if(!o)return replaceMod(cs,s,u);
+    pend={a:cs.id,b:o.id,s,u};
+    sayHTML('warn',`${esc(nm(s,u))} lo usa la cadena C${o.lane} (${esc(nm('xlr',o.xlr))}). ¿Qué quieres hacer?<br><button class="go" data-swap="1">Intercambiar con C${cs.lane}</button><button data-selo="1">Solo seleccionar C${o.lane}</button><button data-cancel="1">Cancelar</button>`);return}
+  if(o){build=null;sel=sel===o.id?null:o.id;say('ok',sel?'Cadena seleccionada. Toca otro módulo de la misma columna para cambiarlo; si ya está ocupado puedes intercambiarlo. Doble toque en un módulo lo quita (bypass).':'Selección quitada.');return render()}
   say('warn','Primero toca una entrada XLR para empezar una cadena.');}
+
+function sayHTML(c,h){const m=$('msg');m.className=c;m.innerHTML=h}
+function replaceMod(c,s,u){
+  const old=c[s];
+  if(s!=='out'&&s!=='pre'&&c.pre==null&&S.ph[c.xlr])return say('block',`Bloqueado: ${nm('xlr',c.xlr)} tiene phantom y su cadena no pasa por un preamp.`);
+  snap();
+  phSafe(c.xlr,()=>{log('c',`MUTE C${c.lane}`);
+    if(s==='out')log('c',`OUT C${c.lane} → ${nm(s,u)}`);
+    else{if(old!=null)log('c',`${SN[s]} C${c.lane} ⇄ ${SN[s]} ${old+1} OFF`);warm(s,u);log('c',`${SN[s]} C${c.lane} ⇄ ${SN[s]} ${u+1}${old==null?' (bypass OFF)':''}`)}
+    log('c',`UNMUTE C${c.lane}`)});
+  c[s]=u;say('ok',`C${c.lane}: ${old==null?`${SN[s]} agregado`:`${nm(s,old)} cambiado por`} ${nm(s,u)}. Las demás cadenas no se tocaron.`);render()}
+function doSwap(){if(!pend)return;const a=byId(pend.a),b=byId(pend.b),s=pend.s;pend=null;if(!a||!b)return render();
+  const ua=a[s],ub=b[s];
+  if(s==='pre'&&ua==null&&S.ph[b.xlr]&&(b.eq!=null||b.comp!=null||b.out!=null))return say('block',`Bloqueado: C${b.lane} tiene phantom y se quedaría sin preamp. Apaga su 48V primero.`);
+  snap();
+  log('c',`MUTE C${a.lane} y C${b.lane}`);
+  if(s==='out'){log('c',`OUT C${a.lane} → ${nm(s,ub)}`);log('c',ua==null?`OUT C${b.lane} OFF`:`OUT C${b.lane} → ${nm(s,ua)}`)}
+  else{log('c',`${SN[s]} C${a.lane} ⇄ ${SN[s]} ${ub+1}`);log('c',ua==null?`${SN[s]} C${b.lane} bypass ON`:`${SN[s]} C${b.lane} ⇄ ${SN[s]} ${ua+1}`)}
+  log('c',`UNMUTE C${a.lane} y C${b.lane}`);
+  a[s]=ub;b[s]=ua;
+  say('ok',`Intercambio hecho: C${a.lane} usa ${nm(s,ub)}${ua==null?` y C${b.lane} queda con ${SN[s]} en bypass`:` y C${b.lane} usa ${nm(s,ua)}`}. Las demás cadenas no se tocaron.`);render()}
+function toggleOrder(id){const c=byId(id);if(!c)return;snap();c.order=c.order==='ce'?'ec':'ce';
+  log('c',`MUTE C${c.lane}`);log('c',`ORDEN C${c.lane}: ${c.order==='ce'?'COMP → EQ':'EQ → COMP'}`);log('c',`UNMUTE C${c.lane}`);
+  say('ok',`C${c.lane}: ahora el orden es ${c.order==='ce'?'compresor y después ecualizador':'ecualizador y después compresor'}.`);render()}
 
 function removeStage(id,s){const c=byId(id);if(!c||c[s]==null)return;
   if(s==='pre'&&S.ph[c.xlr]&&(c.eq!=null||c.comp!=null||c.out!=null))return say('block',`Bloqueado: sin preamp, el phantom de ${nm('xlr',c.xlr)} llegaría a la siguiente etapa. Apaga el 48V primero.`);
@@ -369,11 +408,13 @@ function render(){
   $('master').innerHTML=M.map(([k,l])=>k==='reset'?`<button class="mb reset" data-m="reset">${l}</button>`:`<button class="mb${k==='fp'?' fp':''}${S.m[k]?' on':''}" data-m="${k}" aria-pressed="${S.m[k]}">${l}</button>`).join('');
   const TECH=document.body.classList.contains('tech');const shown=TECH?S.chains:S.chains.filter(c=>c.id===sel);
   $('chtitle').textContent=TECH?'Cadenas':'Cadena seleccionada';
-  $('chains').innerHTML=shown.length?shown.slice().sort((a,b)=>a.lane-b.lane).map(c=>`<div class="chain${c.id===sel?' sel':''}"><span class="dot" style="color:${tone(c.xlr,1)};background:${tone(c.xlr,1)}"></span><b>C${c.lane}</b><span class="route">${routeText(c)}</span>${['pre','eq','comp','out'].filter(s=>c[s]!=null).map(s=>`<button class="btn small" data-rm="${c.id}" data-st="${s}">Quitar ${SN[s]}</button>`).join('')}<button class="btn small${c.fx?' on':''}" data-fx="${c.id}" aria-pressed="${c.fx}">FX ${c.fx?'ON':'OFF'}</button><button class="btn small" data-del="${c.id}">Eliminar</button></div>`).join(''):(TECH||!S.chains.length?'<p class="empty">Sin cadenas. Toca una entrada XLR del tablero para empezar.</p>':'<p class="empty">Toca un botón encendido para ver y editar su cadena.</p>');
+  $('chains').innerHTML=shown.length?shown.slice().sort((a,b)=>a.lane-b.lane).map(c=>`<div class="chain${c.id===sel?' sel':''}"><span class="dot" style="color:${tone(c.xlr,1)};background:${tone(c.xlr,1)}"></span><b>C${c.lane}</b><span class="route">${routeText(c)}</span>${['pre','eq','comp','out'].filter(s=>c[s]!=null).map(s=>`<button class="btn small" data-rm="${c.id}" data-st="${s}">Quitar ${SN[s]}</button>`).join('')}<button class="btn small${c.order==='ce'?' on':''}" data-ord="${c.id}">Orden: ${c.order==='ce'?'COMP → EQ':'EQ → COMP'}</button><button class="btn small${c.fx?' on':''}" data-fx="${c.id}" aria-pressed="${c.fx}">FX ${c.fx?'ON':'OFF'}</button><button class="btn small" data-del="${c.id}">Eliminar</button></div>`).join(''):(TECH||!S.chains.length?'<p class="empty">Sin cadenas. Toca una entrada XLR del tablero para empezar.</p>':'<p class="empty">Toca un botón encendido para ver y editar su cadena.</p>');
   $('log').innerHTML=logs.length?logs.map(l=>`<li><span class="t">${l.t}</span><span class="${l.c}">${esc(l.x)}</span></li>`).join(''):'<li>Sin comandos todavía.</li>';
   const n=S.chains.length,p=S.ph.filter(Boolean).length;
   $('sum').innerHTML=`<b>${n}</b> de 8 cadenas · <b>${p}</b> con 48 V`;
-  $('psel').innerHTML='<option value="">Presets…</option>'+presets.map((x,i)=>`<option value="${i}">${esc(x.name)}</option>`).join('');
+  const cs=sel&&byId(sel);
+  $('chainbar').innerHTML=cs?`<span class="dot" style="color:${tone(cs.xlr,1)};background:${tone(cs.xlr,1)}"></span><b>C${cs.lane}</b><span class="route">${routeText(cs)}</span><button class="btn${cs.order==='ce'?' on':''}" data-ord="${cs.id}" aria-pressed="${cs.order==='ce'}">Orden: ${cs.order==='ce'?'COMP → EQ':'EQ → COMP'}</button><button class="btn${cs.fx?' on':''}" data-fx="${cs.id}" aria-pressed="${cs.fx}">FX ${cs.fx?'ON':'OFF'}</button><button class="btn" data-del="${cs.id}">Eliminar</button>`:'';
+  $('plist').innerHTML=presets.length?presets.map((p,i)=>`<div class="prow"><b>${esc(p.name)}</b><button class="btn" data-pload="${i}">Cargar</button><button class="btn" data-pover="${i}">Sobrescribir</button><button class="btn" data-pdel="${i}">Borrar</button><small>${(p.route.chains||[]).length} cadenas${p.t?' · '+new Date(p.t).toLocaleString('es-MX',{dateStyle:'short',timeStyle:'short'}):''}</small></div>`).join(''):'<p class="empty">Todavía no hay presets. Arma tus cadenas y guárdalas aquí.</p>';
   $('undo').disabled=!hist.length;
   renderMon();save();fit();requestAnimationFrame(wires);}
 
@@ -392,8 +433,10 @@ addEventListener('resize',()=>{fit();wires()});
 function wires(){
   const sv=$('wires');if(!sv)return;const b=$('board').getBoundingClientRect();
   sv.setAttribute('viewBox',`0 0 ${b.width} ${b.height}`);
-  sv.innerHTML=S.chains.map(c=>{const pts=ST.filter(s=>c[s]!=null).map(s=>{const r=$(`p-${s}-${c[s]}`).getBoundingClientRect();return{l:r.left-b.left,r:r.right-b.left,y:r.top-b.top+r.height/2}});
-    let d='';for(let i=1;i<pts.length;i++){const a=pts.at(i-1),z=pts.at(i),m=(a.r+z.l)/2;d+=`M${a.r} ${a.y}C${m} ${a.y} ${m} ${z.y} ${z.l} ${z.y}`}
+  sv.innerHTML=S.chains.map(c=>{const pts=ORD(c).filter(s=>c[s]!=null).map(s=>{const r=$(`p-${s}-${c[s]}`).getBoundingClientRect();return{l:r.left-b.left,r:r.right-b.left,y:r.top-b.top+r.height/2}});
+    let d='';for(let i=1;i<pts.length;i++){const a=pts.at(i-1),z=pts.at(i);
+      if(z.l>=a.r){const m=(a.r+z.l)/2;d+=`M${a.r} ${a.y}C${m} ${a.y} ${m} ${z.y} ${z.l} ${z.y}`}
+      else{const k=40;d+=`M${a.r} ${a.y}C${a.r+k} ${a.y} ${z.r+k} ${z.y} ${z.r} ${z.y}`}}
     return d?`<path d="${d}" fill="none" stroke="${tone(c.xlr,2)}" stroke-width="4" stroke-linecap="round" opacity="${c.id===sel?1:.75}"/>`:''}).join('');}
 new ResizeObserver(()=>wires()).observe($('board'));
 
@@ -427,6 +470,13 @@ document.addEventListener('click',e=>{
   const r=e.target.closest('[data-rm]');if(r)return removeStage(r.dataset.rm,r.dataset.st);
   const f=e.target.closest('[data-fx]');if(f)return toggleFx(f.dataset.fx);
   const d=e.target.closest('[data-del]');if(d)return delChain(d.dataset.del);
+  const od=e.target.closest('[data-ord]');if(od)return toggleOrder(od.dataset.ord);
+  if(e.target.closest('[data-swap]'))return doSwap();
+  if(e.target.closest('[data-selo]')){const b=pend&&byId(pend.b);pend=null;sel=b?b.id:null;say('ok',b?`Cadena C${b.lane} seleccionada.`:'');return render()}
+  if(e.target.closest('[data-cancel]')){pend=null;say('ok','Sin cambios.');return}
+  const pl=e.target.closest('[data-pload]');if(pl)return loadPreset(+pl.dataset.pload);
+  const po=e.target.closest('[data-pover]');if(po)return savePreset(presets[+po.dataset.pover].name);
+  const pd=e.target.closest('[data-pdel]');if(pd){const i=+pd.dataset.pdel,n=presets[i].name;presets.splice(i,1);store.set('dpb-presets-v2',presets);say('ok',`Preset "${n}" borrado.`);return render()}
   const ct=e.target.closest('[data-ctab]');if(ct){cfgTab=ct.dataset.ctab;return renderCfg()}
   const rs=e.target.closest('[data-rmslot]');if(rs)return rmSlot(rs.dataset.rmslot,+rs.dataset.u);
   const as=e.target.closest('[data-addslot]');if(as)return addSlot(as.dataset.addslot);
@@ -446,14 +496,18 @@ document.addEventListener('change',e=>{const t=e.target;
   if(t.dataset.it){snap();const u=+t.dataset.it;S.itype[u]=t.value;if(t.value!=='mic'){S.ribbon[u]=false;if(S.ph[u]){S.ph[u]=false;log('p',`48V XLR ${u+1} OFF`)}}say('ok',`${nm('xlr',u)}: entrada de ${IT[t.value].toLowerCase()}.`);render();renderCfg()}
   if(t.dataset.dl){snap();S.delay[t.dataset.dl][+t.dataset.du]=Math.max(0,Math.min(900,+t.value||0));render()}});
 $('undo').onclick=()=>{if(!hist.length)return;S=JSON.parse(hist.pop());fillMon();build=null;sel=null;log('w','Deshacer');say('ok','Se deshizo el último cambio.');render();renderCfg()};
-$('psave').onclick=()=>{const name=$('pname').value.trim()||('Sesión '+(presets.length+1));$('pname').value='';
-  const i=presets.findIndex(p=>p.name===name),p={name,state:JSON.parse(JSON.stringify(S))};if(i>=0)presets[i]=p;else presets.push(p);
-  store.set('dbp-cols-presets-v1',presets);say('ok',`Preset "${name}" guardado.`);render()};
-$('psel').onchange=e=>{const v=e.target.value,p=presets[v];if(!p)return;snap();build=null;sel=null;
-  if(S.ph.some(Boolean)){S.ph.forEach((x,i)=>{if(x)log('p',`48V XLR ${i+1} OFF`)});log('w','espera 1.5 s (descarga)')}
-  log('c',`CARGA preset "${p.name}"`);S=JSON.parse(JSON.stringify(p.state));fillMon();S.ph.forEach((x,i)=>{if(x)log('p',`48V XLR ${i+1} ON`)});
-  say('ok',`Preset "${p.name}" cargado.`);render();renderCfg();$('psel').value=v};
-$('pdel').onclick=()=>{const i=$('psel').value;if(i==='')return say('warn','Elige primero un preset en la lista.');const n=presets[i].name;presets.splice(i,1);store.set('dbp-cols-presets-v1',presets);say('ok',`Preset "${n}" borrado.`);render()};
+function savePreset(name){name=(name||'').trim()||('Sesión '+(presets.length+1));
+  const k=presets.findIndex(p=>p.name===name),p={name,t:Date.now(),route:routeOf(S)};if(k>=0)presets[k]=p;else presets.push(p);
+  store.set('dpb-presets-v2',presets);say('ok',`Preset "${name}" guardado${k>=0?' (sobrescrito)':''}.`);render()}
+function loadPreset(i){const p=presets[i];if(!p)return;snap();build=null;sel=null;pend=null;
+  if(S.ph.some(Boolean)){S.ph.forEach((x,k)=>{if(x)log('p',`48V XLR ${k+1} OFF`)});log('w','espera 1.5 s (descarga)')}
+  log('c',`CARGA preset "${p.name}"`);const r=JSON.parse(JSON.stringify(p.route));
+  let skipped=0;
+  r.chains=(r.chains||[]).filter(c=>{const ok=ST.every(s=>c[s]==null||S.inst[s][c[s]]);if(!ok)skipped++;return ok});
+  Object.assign(S,r);fillMon();S.ph=(S.ph||Array(8).fill(false)).map((x,k)=>x&&S.itype[k]==='mic'&&!S.ribbon[k]);
+  S.ph.forEach((x,k)=>{if(x)log('p',`48V XLR ${k+1} ON`)});
+  say(skipped?'warn':'ok',`Preset "${p.name}" cargado.${skipped?` ${skipped} cadena(s) no se cargaron porque usan módulos que quitaste del rack.`:''}`);closeDr();render()}
+$('psave').onclick=()=>{savePreset($('pname').value);$('pname').value=''};
 const setTech=on=>{document.body.classList.toggle('tech',on);$('tech').textContent=on?'Modo técnico: ON':'Modo técnico';$('tech').setAttribute('aria-pressed',on);store.set('dpb-tech',on)};
 setTech(store.get('dpb-tech')===true);
 $('tech').onclick=()=>{setTech(!document.body.classList.contains('tech'));render()};
