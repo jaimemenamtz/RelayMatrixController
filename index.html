@@ -87,6 +87,7 @@ header.band{padding-bottom:0}
   <div class="tools">
     <h1>Patchbay DPB</h1>
     <span class="sum" id="sum"></span>
+    <span id="selacts" style="display:contents"></span>
     <button class="btn" id="undo">Deshacer</button>
     <button class="btn" data-open="dr-pre">Presets</button>
     <button class="btn" data-open="dr-tm">Historial</button>
@@ -484,7 +485,8 @@ function render(){
   const n=S.chains.length,p=S.ph.filter(Boolean).length;
   $('sum').innerHTML=`<b>${n}</b> de 8 cadenas · <b>${p}</b> con 48 V`;
   const cs=sel&&byId(sel);
-  $('chainbar').innerHTML=cs?`<span class="dot" style="color:${tone(cs.xlr,1)};background:${tone(cs.xlr,1)}"></span><b>C${cs.lane}</b><span class="route">${routeText(cs)}</span><button class="btn${cs.order==='ce'?' on':''}" data-ord="${cs.id}" aria-pressed="${cs.order==='ce'}">Orden: ${cs.order==='ce'?'COMP → EQ':'EQ → COMP'}</button><button class="btn${cs.fx?' on':''}" data-fx="${cs.id}" aria-pressed="${cs.fx}">FX ${cs.fx?'ON':'OFF'}</button><button class="btn" data-del="${cs.id}">Eliminar</button>`:'';
+  $('chainbar').innerHTML='';
+  $('selacts').innerHTML=cs?`<button class="btn" data-ord="${cs.id}" title="Orden de la cadena C${cs.lane}" style="border-color:${tone(cs.xlr,1)}">C${cs.lane} · ${cs.order==='ce'?'COMP → EQ':'EQ → COMP'}</button><button class="btn" data-askdel="${cs.id}" style="border-color:var(--ph);color:var(--ph)">Eliminar C${cs.lane}</button>`:'';
   $('plist').innerHTML=presets.length?presets.map((p,i)=>`<div class="prow"><b>${esc(p.name)}</b><button class="btn" data-pload="${i}">Cargar</button><button class="btn" data-pover="${i}">Sobrescribir</button><button class="btn" data-pdel="${i}">Borrar</button><small>${(p.route.chains||[]).length} cadenas${p.t?' · '+new Date(p.t).toLocaleString('es-MX',{dateStyle:'short',timeStyle:'short'}):''}</small></div>`).join(''):'<p class="empty">Todavía no hay presets. Arma tus cadenas y guárdalas aquí.</p>';
   $('undo').disabled=!hist.length;
   renderMon();save();tmSoon();fit();requestAnimationFrame(wires);}
@@ -541,6 +543,8 @@ document.addEventListener('click',e=>{
   const r=e.target.closest('[data-rm]');if(r)return removeStage(r.dataset.rm,r.dataset.st);
   const f=e.target.closest('[data-fx]');if(f)return toggleFx(f.dataset.fx);
   const d=e.target.closest('[data-del]');if(d)return delChain(d.dataset.del);
+  const ad=e.target.closest('[data-askdel]');if(ad){const c=byId(ad.dataset.askdel);if(!c)return;
+    return confirmBox(`¿Eliminar la cadena C${c.lane}?`,`Se desconecta <b>${esc(nm('xlr',c.xlr))}</b> y todo su ruteo${S.ph[c.xlr]?' (también se apaga su 48 V)':''}. Puedes recuperarla con Deshacer.`,'Eliminar',true,()=>delChain(c.id))}
   const od=e.target.closest('[data-ord]');if(od)return toggleOrder(od.dataset.ord);
   if(e.target.closest('[data-swap]'))return doSwap();
   if(e.target.closest('[data-selo]')){const b=pend&&byId(pend.b);pend=null;sel=b?b.id:null;say('ok',b?`Cadena C${b.lane} seleccionada.`:'');return render()}
