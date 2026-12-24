@@ -225,6 +225,13 @@ details summary{cursor:pointer;font-weight:600;font-size:20px;min-height:44px;di
   <div class="plist" id="plist"></div>
 </div>
 <style>
+.tmcfg{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:10px 18px;padding:12px;border:1px solid var(--ln);border-radius:12px;background:var(--pan);margin-bottom:14px;align-items:end}
+.tmcfg label{display:grid;gap:4px;font-size:13px;color:var(--mut)}
+.tmcfg select{min-height:42px;border:1px solid var(--ln);border-radius:8px;background:var(--bg);padding:0 10px;color:var(--ink)}
+.tmcfg .btn{min-height:42px}
+.tmcfg .sw{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--ink);min-height:42px}
+.tmcfg .sw button{min-width:96px}
+.tmcfg .sw button.on{background:var(--ok);border-color:var(--ok);color:#101214;font-weight:600}
 .tmdays{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:6px}
 .tmday{flex:none;min-height:40px;padding:0 14px;border-radius:99px;border:1px solid var(--ln);background:var(--pan);cursor:pointer;font-size:14px;font-weight:600}
 .tmday.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
@@ -240,7 +247,7 @@ details summary{cursor:pointer;font-weight:600;font-size:20px;min-height:44px;di
 </style>
 <div class="drawer wide" id="dr-tm" role="dialog" aria-label="Historial" hidden>
   <div class="dhead"><h2>Historial de configuraciones</h2><button class="btn" data-close>Cerrar</button></div>
-  <p class="note">Cada cambio en el ruteo se guarda solo, con fecha y hora. Puedes regresar a cualquier momento; lo que tenías antes de restaurar también queda guardado. Se guardan los últimos 30 días en esta tablet.</p>
+  <div class="tmcfg" id="tmcfg"></div>
   <div id="tm"></div>
 </div>
 <div class="drawer wide" id="dr-cfg" role="dialog" aria-label="Ajustes" hidden>
@@ -277,18 +284,23 @@ const routeOf=st=>JSON.parse(JSON.stringify(Object.fromEntries(ROUTE_KEYS.filter
 let presets=store.get('dpb-presets-v2');
 if(!presets){presets=(store.get('dbp-cols-presets-v1')||[]).map(p=>({name:p.name,t:Date.now(),route:routeOf(p.state||{})}));store.set('dpb-presets-v2',presets)}
 let pend=null;
-const TM_KEY='dpb-history-v1',TM_DAYS=30,TM_MAX=600;
+const TM_KEY='dpb-history-v1',TM_MAX=800;
+let tmCfg=Object.assign({on:true,every:0,days:30},store.get('dpb-history-cfg')||{});
+const saveTmCfg=()=>store.set('dpb-history-cfg',tmCfg);
+let tmTick=null;
 let tmh=store.get(TM_KEY)||[],tmTimer=null,tmDay=null,tmPend=null;
 const tmSig=r=>JSON.stringify([r.chains.map(c=>[c.lane,c.xlr,c.pre,c.eq,c.comp,c.out,c.order||'ec',!!c.fx]).sort(),r.ph,r.hp&&r.hp.map(m=>[m.ch.slice().sort(),m.fx])]);
-function tmPrune(){const lim=Date.now()-TM_DAYS*864e5;tmh=tmh.filter(e=>e.t>=lim);
+function tmPrune(){const lim=Date.now()-tmCfg.days*864e5;tmh=tmh.filter(e=>e.t>=lim);
   const week=Date.now()-7*864e5,seen=new Set();
   tmh=tmh.filter((e,i)=>{if(e.t>=week||e.mark)return true;const k=new Date(e.t).toISOString().slice(0,13);if(seen.has(k))return false;seen.add(k);return true}).slice(-TM_MAX)}
-function tmRecord(why){const r=routeOf(S),sig=tmSig(r),last=tmh.at(-1);if(last&&last.sig===sig)return;
-  tmh.push({t:Date.now(),sig,route:r,why:why||''});tmPrune();
+function tmRecord(why,force){if(!tmCfg.on&&!force)return;const r=routeOf(S),sig=tmSig(r),last=tmh.at(-1);if(last&&last.sig===sig)return;
+  tmh.push({t:Date.now(),sig,route:r,why:why||'',...(force==='mark'?{mark:true}:{})});tmPrune();
   try{localStorage.setItem(TM_KEY,JSON.stringify(tmh))}catch(e){tmh=tmh.slice(-Math.floor(tmh.length/2));try{localStorage.setItem(TM_KEY,JSON.stringify(tmh))}catch(e2){}}}
-const tmSoon=()=>{clearTimeout(tmTimer);tmTimer=setTimeout(()=>{tmTimer=null;tmRecord();if(!$('dr-tm').hidden)renderTm()},4000)};
-addEventListener('pagehide',()=>{if(tmTimer){clearTimeout(tmTimer);tmRecord()}});
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&tmTimer){clearTimeout(tmTimer);tmTimer=null;tmRecord()}});
+function tmSetup(){clearInterval(tmTick);tmTick=null;if(tmCfg.on&&tmCfg.every>0)tmTick=setInterval(()=>{tmRecord();if(!$('dr-tm').hidden)renderTm()},tmCfg.every*60000)}
+const tmSoon=()=>{if(!tmCfg.on||tmCfg.every>0)return;clearTimeout(tmTimer);tmTimer=setTimeout(()=>{tmTimer=null;tmRecord();if(!$('dr-tm').hidden)renderTm()},4000)};
+addEventListener('pagehide',()=>{clearTimeout(tmTimer);tmTimer=null;tmRecord()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(tmTimer);tmTimer=null;tmRecord()}});
+tmSetup();
 let build=null,sel=null,lastTap={},cfgTab='xlr';const warming=new Map();const hist=[],logs=[];
 const $=id=>document.getElementById(id);
 const save=()=>store.set('dbp-cols-v1',S);
@@ -533,6 +545,8 @@ document.addEventListener('click',e=>{
   if(e.target.closest('[data-swap]'))return doSwap();
   if(e.target.closest('[data-selo]')){const b=pend&&byId(pend.b);pend=null;sel=b?b.id:null;say('ok',b?`Cadena C${b.lane} seleccionada.`:'');return render()}
   if(e.target.closest('[data-cancel]')){pend=null;say('ok','Sin cambios.');return}
+  if(e.target.closest('[data-tmon]')){tmCfg.on=!tmCfg.on;saveTmCfg();tmSetup();if(tmCfg.on)tmRecord();say('ok',`Guardado automático ${tmCfg.on?'encendido':'apagado'}.`);return renderTm()}
+  if(e.target.closest('[data-tmnow]')){clearTimeout(tmTimer);tmTimer=null;const before=tmh.length;tmRecord('guardado a mano','mark');if(tmh.length===before&&tmh.length){tmh.at(-1).mark=true;tmh.at(-1).why='guardado a mano';store.set(TM_KEY,tmh)}say('ok','Momento guardado en el historial.');return renderTm()}
   const td=e.target.closest('[data-tmd]');if(td){tmDay=td.dataset.tmd;return renderTm()}
   const tr=e.target.closest('[data-tmr]');if(tr){const en=tmh[+tr.dataset.tmr];if(!en)return;const d=new Date(en.t),lbl=`${fmtD(en.t)} ${d.toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit',hour12:false})}`;
     return confirmBox('¿Restaurar configuración?',`Se regresa al ruteo de <b>${esc(lbl)}</b> (${(en.route.chains||[]).length} ${(en.route.chains||[]).length===1?'cadena':'cadenas'}). Lo que tienes ahora queda guardado en el historial.`,'Restaurar',false,()=>{applyRoute(en.route,`Configuración de ${lbl}`,`RESTAURA historial ${lbl}`)})}
@@ -552,6 +566,8 @@ document.addEventListener('click',e=>{
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('cfm').hidden)return closeCfm(false);if(e.key==='Escape'&&anyDr())return closeDr();if(e.key==='Escape'&&build){finishBuild(byId(build.id));say('ok','Cadena terminada; las etapas sin módulo quedan en bypass.');render()}});
 document.addEventListener('input',e=>{const t=e.target;if(t.dataset.mv){t.nextElementSibling.value=t.value}});
 document.addEventListener('change',e=>{const t=e.target;
+  if(t.dataset.tmev!==undefined){tmCfg.every=+t.value;saveTmCfg();tmSetup();return renderTm()}
+  if(t.dataset.tmdays!==undefined){tmCfg.days=+t.value;saveTmCfg();tmPrune();store.set(TM_KEY,tmh);return renderTm()}
   if(t.dataset.mv){snap();const i=+t.dataset.mv,k=t.dataset.mk;S.hp[i][k]=+t.value;log('c',`HP M${i+1} VOL ${k==='dry'?'seco':'efecto'} ${t.value}`);save();return}
   if(t.dataset.fxn!==undefined){snap();S.fx.name=t.value.trim()||S.fx.name;render();return}
   if(t.dataset.mxn){snap();const i=+t.dataset.mxn;S.hp[i].name=t.value.trim()||S.hp[i].name;render();return}
@@ -564,7 +580,7 @@ function savePreset(name){name=(name||'').trim()||('Sesión '+(presets.length+1)
   const k=presets.findIndex(p=>p.name===name),p={name,t:Date.now(),route:routeOf(S)};if(k>=0)presets[k]=p;else presets.push(p);
   store.set('dpb-presets-v2',presets);say('ok',`Preset "${name}" guardado${k>=0?' (sobrescrito)':''}.`);render()}
 function loadPreset(i){const p=presets[i];if(!p)return;applyRoute(p.route,`Preset "${p.name}"`,`CARGA preset "${p.name}"`)}
-function applyRoute(route,label,cmd){clearTimeout(tmTimer);tmTimer=null;tmRecord('antes de restaurar');snap();build=null;sel=null;pend=null;
+function applyRoute(route,label,cmd){clearTimeout(tmTimer);tmTimer=null;tmRecord('antes de restaurar',true);snap();build=null;sel=null;pend=null;
   if(S.ph.some(Boolean)){S.ph.forEach((x,k)=>{if(x)log('p',`48V XLR ${k+1} OFF`)});log('w','espera 1.5 s (descarga)')}
   log('c',cmd);const r=JSON.parse(JSON.stringify(route));const p={name:label};
   let skipped=0;
@@ -577,7 +593,13 @@ const fmtD=t=>{const d=new Date(t),today=new Date(),y=new Date(Date.now()-864e5)
 const dayKey=t=>new Date(t).toDateString();
 function tmDesc(r){const cs=(r.chains||[]).slice().sort((a,b)=>a.lane-b.lane);if(!cs.length)return 'Sin cadenas';
   return cs.map(c=>ORD(c).filter(s=>c[s]!=null).map(s=>S.names[s][c[s]]).join(' → ')).join(' · ')}
-function renderTm(){const el=$('tm');if(!tmh.length){el.innerHTML='<p class="empty">Aún no hay historial. Se empieza a guardar con el primer cambio.</p>';return}
+function renderTmCfg(){const E=[[0,'En cada cambio'],[5,'Cada 5 min'],[15,'Cada 15 min'],[30,'Cada 30 min'],[60,'Cada hora']],D=[7,30,90,365];
+  $('tmcfg').innerHTML=`<div class="sw">Guardado automático <button class="btn${tmCfg.on?' on':''}" data-tmon aria-pressed="${tmCfg.on}">${tmCfg.on?'Encendido':'Apagado'}</button></div>
+  <label>Frecuencia<select data-tmev ${tmCfg.on?'':'disabled'}>${E.map(([v,l])=>`<option value="${v}"${tmCfg.every===v?' selected':''}>${l}</option>`).join('')}</select></label>
+  <label>Conservar<select data-tmdays>${D.map(v=>`<option value="${v}"${tmCfg.days===v?' selected':''}>${v===365?'1 año':v+' días'}</option>`).join('')}</select></label>
+  <button class="btn" data-tmnow>Guardar este momento</button>
+  <p class="note" style="grid-column:1/-1;margin:0">${tmCfg.on?(tmCfg.every?`Se guarda cada ${tmCfg.every===60?'hora':tmCfg.every+' minutos'}, solo si hubo cambios.`:'Se guarda unos segundos después de cada cambio.'):'El guardado automático está apagado; solo se guarda con el botón.'} Después de 7 días queda un registro por hora (los guardados a mano se conservan completos). Todo vive en esta tablet.</p>`}
+function renderTm(){renderTmCfg();const el=$('tm');if(!tmh.length){el.innerHTML='<p class="empty">Aún no hay historial. Se empieza a guardar con el primer cambio.</p>';return}
   const days=[...new Set(tmh.map(e=>dayKey(e.t)))].reverse();if(!tmDay||!days.includes(tmDay))tmDay=days[0];
   const curSig=tmSig(routeOf(S));
   const list=tmh.map((e,i)=>({e,i})).filter(x=>dayKey(x.e.t)===tmDay).reverse();
